@@ -10,401 +10,1282 @@ tracks:
     sortOrder: 2
     modules:
       - code: clickhouse
-        title: ClickHouse for Analytics
-        level: Intermediate
-        estimatedMinutes: 100
-        summary: How MergeTree actually stores data, the query patterns that keep latency low, and how to replicate, ingest and operate a cluster.
+        title: ClickHouse for Analytics — Advanced Practitioner
+        level: Advanced
+        estimatedMinutes: 300
+        summary: From parts and the sparse index to replicated clusters, complete DDL, ingestion contracts, query tuning, projections, mutation-free modelling, RBAC and TLS — the full production skill set.
         description: >-
-          ClickHouse is our analytical workhorse. This module builds a correct mental model of parts,
-          keys and merges, then turns it into a query-performance playbook, a replication and sharding
-          strategy, a streaming ingestion contract and a day-two operations runbook.
+          A twelve-lesson advanced programme that mirrors how senior data engineers actually run
+          ClickHouse: a correct storage model, deliberate schema and DDL, replicated shards that
+          survive failures, ingestion that never melts merges, query patterns that read less, and
+          operating discipline for security, TLS, retention, cost and incidents. Each lesson ends
+          with graded practice so the learn-practice loop is closed before the certification exam.
         outcomes:
-          - Explain parts, partitions, sorting keys and the sparse primary index
-          - Choose an ORDER BY that supports real query patterns
-          - Diagnose slow queries with EXPLAIN and system tables
-          - Decide when projections or materialized views are worth it
-          - Design replication and sharding that match availability and scale goals
-          - Operate TTL, memory, quotas and backups without surprises
+          - Explain parts, granules, marks and the sparse primary index without hand-waving
+          - Choose engines, types, codecs and keys that fit the real query pattern
+          - Write the full DDL surface, including partitions, skip indexes, projections and TTL
+          - Design multi-replica clusters with ClickHouse Keeper, quorum inserts and safe failover
+          - Shard data deliberately and keep cross-shard joins correct with GLOBAL subqueries
+          - Build idempotent ingestion with batching, async inserts, Kafka and deduplication tokens
+          - Diagnose query cost with EXPLAIN, query_log and ProfileEvents instead of guessing
+          - Pre-aggregate with materialized views and AggregateFunction states
+          - Avoid expensive mutations by modelling append-only data with ReplacingMergeTree
+          - Harden the cluster with RBAC, quotas, row policies and TLS everywhere
+          - Operate, back up, upgrade and alert on a cluster that stays boring
+          - Recognise and remove the production anti-patterns that cause most incidents
         videos:
-          - title: "ClickHouse internals in one sitting"
-            url: https://learning.treasury.internal/watch/clickhouse-internals
+          - title: "ClickHouse architecture, end to end"
+            url: https://learning.treasury.internal/watch/clickhouse-architecture
             speaker: Amara Bello · Analytics Engineering
-            duration: 22 min
-            summary: Parts, merges and the sparse index — why ClickHouse reads so little data.
-          - title: "Operating ClickHouse at scale"
-            url: https://learning.treasury.internal/watch/clickhouse-operations
+            duration: 28 min
+            summary: Parts, granules, merges and the index — the mental model everything else depends on.
+          - title: "Running replicated ClickHouse clusters"
+            url: https://learning.treasury.internal/watch/clickhouse-replication
             speaker: Leo Martins · Streaming
-            duration: 19 min
-            summary: Replication, sharding, part hygiene and the operational knobs that matter.
+            duration: 26 min
+            summary: Keeper, quorum inserts, replica recovery, sharding and the failure drills that prove it works.
+          - title: "ClickHouse security and TLS in practice"
+            url: https://learning.treasury.internal/watch/clickhouse-security
+            speaker: Priya Nair · Platform Security
+            duration: 21 min
+            summary: RBAC, quotas, row policies, certificates and secure client connections from laptops and services.
         lessons:
-          - title: The MergeTree mental model
-            subtitle: Immutable parts, background merges
-            estimatedMinutes: 20
+          - title: The MergeTree family and physical storage
+            subtitle: Parts, granules, marks and merges
+            estimatedMinutes: 26
             contentMd: |
-              ## A table is a set of sorted parts
+              ## A table is a directory of immutable parts
 
-              A ClickHouse MergeTree table stores data in **immutable parts**. Each insert creates a new
-              part. Background merges combine parts into larger sorted parts over time.
+              A MergeTree table is stored on disk as a directory. Every insert creates a new
+              **part** (a subdirectory). Background merges combine parts into larger, already sorted
+              parts. Nothing is updated in place.
 
-              That single design decision explains most operational behaviour:
+              Each part contains one file per column, plus mark files that map granules to byte
+              offsets, plus one sparse primary index file. The unit of reading is a **granule**:
+              by default 8192 rows. A query never reads a row at a time from disk; it reads selected
+              columns for selected granules, which is why narrow scans over wide tables are cheap.
 
-              - Inserting one row at a time creates many tiny parts and stresses merges.
-              - `ORDER BY` defines the sort order inside every part and therefore the sparse primary
-                index.
-              - `PARTITION BY` is a coarse pruning tool, not a substitute for a good sort key.
+              ### What the index actually is
 
-              ### The sparse primary index
+              The primary index stores one entry per granule (the first row's key values), not one
+              entry per row. `EXPLAIN indexes = 1` shows how many granules and parts a query prunes.
+              `ORDER BY` defines the sort order inside each part and therefore the index; `PRIMARY KEY`
+              must be a prefix of `ORDER BY` and only exists to use a shorter prefix for the index.
 
-              The primary index does not hold every row. It holds one mark per granule (typically 8192
-              rows). A query uses the index to skip granules, then reads the selected columns for those
-              granules only.
+              ### The engine family
 
-              Columnar storage means only referenced columns are read. Wide tables are cheap if queries
-              are narrow.
-
-              ### Choosing keys
-
-              - Put the columns used in frequent range filters and `GROUP BY` first in `ORDER BY`.
-              - Keep low-cardinality columns later in the key.
-              - Partition on a time unit only when you actually drop or scan by that unit.
-              - Avoid high-cardinality partition keys such as user IDs.
-
-              ### Denormalise deliberately
-
-              ClickHouse is not a transactional database. Wide, denormalised tables and dictionaries
-              often outperform repeated joins. Design for the query, not for the source schema.
-            keyTakeaways:
-              - MergeTree tables are collections of immutable, sorted parts.
-              - ORDER BY drives the sparse index and is the highest-leverage design choice.
-              - Partitioning is coarse pruning; it does not replace the sort key.
-              - Small, frequent inserts create part pressure — batch writes.
-            video:
-              title: "ClickHouse internals in one sitting"
-              url: https://learning.treasury.internal/watch/clickhouse-internals
-              speaker: Amara Bello · Analytics Engineering
-              summary: Parts, merges and the sparse index — why ClickHouse reads so little data.
-            practice:
-              - prompt: Which statements about ClickHouse MergeTree parts are correct?
-                options:
-                  - Each insert creates a new immutable part
-                  - Background merges combine parts into larger sorted parts
-                  - Updating a row rewrites the entire table immediately
-                  - Many tiny parts increase merge pressure
-                correct: [A, B, D]
-                explanation: Parts are immutable and merged asynchronously. Frequent small inserts create many parts and stress merges.
-                difficulty: FOUNDATION
-              - prompt: A dashboard filters on event_date and aggregates by merchant_id. Which ORDER BY is the best starting point?
-                options:
-                  - ORDER BY (event_date, merchant_id)
-                  - ORDER BY (merchant_id, event_date)
-                  - ORDER BY (random_id)
-                  - ORDER BY (payload_json)
-                correct: [A]
-                explanation: The leading key should match the range filter. event_date prunes broadly, then merchant_id supports aggregation within the range.
-                difficulty: INTERMEDIATE
-              - prompt: Which choices are appropriate for ClickHouse table design?
-                options:
-                  - Partition by month when old partitions are routinely dropped
-                  - Batch inserts to avoid many small parts
-                  - Use a high-cardinality user ID as the partition key
-                  - Denormalise when it removes repeated expensive joins
-                correct: [A, B, D]
-                explanation: Time-based partitioning supports retention, batching protects merges, and denormalisation is normal. High-cardinality partitions explode part counts.
-                difficulty: INTERMEDIATE
-
-          - title: Query performance playbook
-            subtitle: Read less, merge less, surprise less
-            estimatedMinutes: 18
-            contentMd: |
-              ## Start with the read pattern
-
-              Before tuning, answer: which columns are read, which filters prune, and how many rows
-              survive? Most ClickHouse performance problems are design problems, not knob problems.
-
-              ### Diagnose
-
-              - `EXPLAIN indexes = 1` shows whether the primary index and skip indexes are used.
-              - `system.query_log` gives elapsed time, read rows and memory for real queries.
-              - `system.parts` reveals part counts and merge pressure.
-
-              ### Four reliable levers
-
-              1. **Fix the ORDER BY** so common filters prune granules.
-              2. **Add skip indexes** for secondary predicates with high selectivity.
-              3. **Use projections** when a small set of queries repeatedly needs a different sort order.
-              4. **Use materialized views** for expensive pre-aggregation, and understand that they only
-                 see newly inserted data.
-
-              ### Operational hygiene
-
-              - Batch inserts; avoid one-row writes from applications.
-              - Use TTL for retention instead of manual deletes where possible.
-              - Monitor the number of active parts per partition.
-              - Do not use `SELECT *` on wide event tables.
-
-              ### When to step back
-
-              If a query needs repeated point lookups by a unique key, ClickHouse may be the wrong tool.
-              Choose the store for the access pattern, not the other way round.
-            keyTakeaways:
-              - Optimise the read pattern first; knobs come later.
-              - The ORDER BY is usually the highest-impact fix.
-              - Projections and materialized views trade storage and write cost for read speed.
-              - Point-lookup workloads may belong in another database.
-            practice:
-              - prompt: Which tools help diagnose a slow ClickHouse query?
-                options:
-                  - EXPLAIN indexes = 1
-                  - system.query_log
-                  - system.parts to inspect part counts
-                  - Increasing max_threads without reading the plan
-                correct: [A, B, C]
-                explanation: Inspect pruning, historical execution and part hygiene first. Blindly raising threads rarely fixes a design problem.
-                difficulty: INTERMEDIATE
-              - prompt: Which statements about materialized views in ClickHouse are correct?
-                options:
-                  - They transform data as it is inserted into the source table
-                  - They typically require a target table that stores the result
-                  - They automatically backfill historical data on creation
-                  - They can speed up repeated aggregations
-                correct: [A, B, D]
-                explanation: Materialized views process new inserts and write to a target table. Historical backfill must be handled explicitly.
-                difficulty: ADVANCED
-              - prompt: Which patterns indicate ClickHouse is a poor fit?
-                options:
-                  - Frequent single-row updates by primary key
-                  - Heavy transactional multi-statement workloads
-                  - Large scans and aggregations over event data
-                  - Repeated point lookups of one user record at a time
-                correct: [A, B, D]
-                explanation: ClickHouse is built for analytical scans. Transactional updates and point lookups belong in an OLTP store.
-                difficulty: INTERMEDIATE
-
-          - title: Replication, sharding and consistency
-            subtitle: Scale out without lying to yourself
-            estimatedMinutes: 22
-            contentMd: |
-              ## Two different problems
-
-              **Replication** protects availability and read throughput. **Sharding** protects you from
-              a dataset that no longer fits on one node. They solve different problems and are often
-              deployed together — but they are not the same strategy.
-
-              ### Replication with ReplicatedMergeTree
-
-              - Each shard has a **replica set**; replicas coordinate through ClickHouse Keeper (or
-                ZooKeeper) and a shared table path.
-              - Inserts can go to any replica; one replica becomes the leader and coordinates the part
-                across the set.
-              - Reads are eventually consistent by default: a read may run before another replica has
-                fetched the new part. Use `select_sequential_consistency = 1` when a read must see its
-                own write, accepting extra latency.
-
-              ### Sharding
-
-              - A **Distributed** table fans queries out to shards and merges results.
-              - `sharding_key` decides where rows land. Choose a key with enough spread: `cityHash64(user_id)`.
-              - `GLOBAL IN` and `GLOBAL JOIN` avoid the classic "each shard joins locally" mistake.
-              - Shard keys cannot be changed without rewriting data — model them early.
-
-              ### Consistency trade-offs you should name
-
-              | Concern | Mechanism | Cost |
+              | Engine | What it adds | Typical use |
               | --- | --- | --- |
-              | Replica lag | sequential consistency | read latency |
-              | Distributed aggregation | `GLOBAL` subqueries | network and memory |
-              | Deduplication on retry | `insert_deduplication_token` | client discipline |
-              | Cross-shard joins | denormalisation or dictionaries | storage and refresh |
+              | `MergeTree` | Plain immutable sorted parts | Event facts, logs, raw append-only data |
+              | `ReplacingMergeTree(ver, is_deleted)` | Collapses rows with the same key, keeping the highest version | Latest-state tables, CDC landing zones |
+              | `SummingMergeTree(cols)` | Sums numeric columns for identical keys during merges | Idempotent additive rollups |
+              | `AggregatingMergeTree` | Merges `AggregateFunction` states | Pre-aggregated materialized view targets |
+              | `CollapsingMergeTree(sign)` | Cancels `+1` and `-1` rows with the same key | Mutable state without mutations |
+              | `VersionedCollapsingMergeTree(sign, ver)` | Collapsing that tolerates out-of-order versions | Late-arriving updates |
+              | `Replicated*` variants | Keeper-coordinated replicas | Any production multi-replica cluster |
 
-              ### Operational rules of thumb
+              ### FINAL and `OPTIMIZE`
 
-              - Keep shards balanced; check `system.distributed_ddl_queue` and per-shard part counts.
-              - Alert on replication queue depth and absolute delay, not only on "replica is up".
-              - Test a single-replica failure and a shard failure — they fail differently.
-              - Do not shard a table before you have exhausted partitioning, TTL and codec tuning.
+              Deduplication for replacing, summing and collapsing engines happens during merges and is
+              therefore **eventual**. `FINAL` forces the merge-on-read semantics so a query sees the
+              finished state. It is correct but more expensive; the alternative is to store the
+              already-collapsed state in a materialized view.
+
+              `OPTIMIZE TABLE ... FINAL` forces a merge now. It is an operational tool, not a
+              per-insert reflex: running it continuously fights the background merge scheduler.
+
+              ### Part lifecycle
+
+              Parts move through `Active`, `Outdated` (merged away, waiting for cleanup) and
+              `Deleting`. `system.parts` shows active parts per partition. Hundreds of active parts
+              per partition is an ingestion problem, not a query problem.
             keyTakeaways:
-              - Replication and sharding solve availability and capacity respectively.
-              - Replicated tables are eventually consistent unless you opt into sequential consistency.
-              - Distributed queries need GLOBAL subqueries for correct cross-shard results.
-              - Shard keys are expensive to change — design them with the query pattern.
+              - Every insert creates an immutable part; merges combine parts asynchronously.
+              - The sparse index stores one mark per granule, defined by ORDER BY.
+              - Engine choice is a data-model decision, not a performance knob.
+              - Replacing, summing and collapsing semantics are eventual until FINAL or a merge.
+              - OPTIMIZE is an operational tool, not a write-path habit.
+            practice:
+              - prompt: Which statements about the physical layout of a MergeTree table are correct?
+                options:
+                  - Each insert creates an immutable part directory
+                  - Rows inside a part are sorted by the ORDER BY expression
+                  - The primary index stores one entry for every row
+                  - Background merges rewrite parts into larger sorted parts
+                correct: [A, B, D]
+                explanation: Parts are immutable and sorted; merges combine them. The primary index is sparse and holds roughly one mark per granule, not per row.
+                difficulty: FOUNDATION
+              - prompt: A table must keep only the latest row per order_id after late corrections, and reads must be exact. Which combination fits best?
+                options:
+                  - ReplacingMergeTree with a monotonically increasing version column
+                  - Querying with FINAL or reading a pre-collapsed materialized view
+                  - MergeTree with OPTIMIZE TABLE after every insert
+                  - SummingMergeTree across all columns
+                correct: [A, B]
+                explanation: ReplacingMergeTree keeps the highest version per key. Exact reads either use FINAL or a target table that has already collapsed the rows. OPTIMIZE after every insert is an anti-pattern, and summing is wrong for latest-state semantics.
+                difficulty: INTERMEDIATE
+              - prompt: Which statements about FINAL are correct?
+                options:
+                  - It applies merge-on-read semantics for engines such as ReplacingMergeTree
+                  - It can increase query cost compared with reading merged data
+                  - It makes background merges unnecessary
+                  - A pre-aggregated or pre-collapsed table can replace FINAL for hot dashboards
+                correct: [A, B, D]
+                explanation: FINAL is correct but reads more. Background merges still run; a pre-collapsed table is the usual way to keep dashboards cheap.
+                difficulty: INTERMEDIATE
+
+          - title: Schema design, data types and codecs
+            subtitle: Pay for the bytes you actually need
+            estimatedMinutes: 25
+            contentMd: |
+              ## Types are a storage decision
+
+              ClickHouse stores columns independently, so a poor type choice is paid on every read,
+              every merge and every backup.
+
+              ### Numbers and time
+
+              - Use the smallest integer that fits: `UInt8`, `UInt16`, `UInt32`, `UInt64`, or signed
+                variants when negatives are real.
+              - `Decimal(P, S)` for money. Never use `Float64` for amounts you must reconcile.
+              - `Date`, `Date32`, `DateTime`, `DateTime64(3, 'UTC')` with an explicit timezone.
+                Millisecond precision costs 8 bytes per value instead of 4 — choose deliberately.
+
+              ### Strings and low cardinality
+
+              - `String` is variable length and fine for identifiers and free text.
+              - `LowCardinality(String)` dictionary-encodes repeated values. It shines below roughly
+                10k distinct values (country, status, channel) and hurts when cardinality is high
+                (user agent, request id).
+              - `FixedString(N)` only for truly fixed binary or hash values.
+              - `Enum8` / `Enum16` give compact, validated categorical values.
+
+              ### Nullable is not free
+
+              `Nullable(T)` adds a separate null mask per column and blocks some optimizations.
+              Prefer a default value (`''`, `0`, `1970-01-01`) and an explicit `is_deleted` flag when
+              semantics allow. Never put `Nullable` in the sort key.
+
+              ### Nested and semi-structured data
+
+              - `Array(T)` for repeated values; `Tuple` for fixed shapes.
+              - `Map(K, V)` for sparse labels; `Nested` is a shortcut for arrays of structs.
+              - `JSON` / `Object` with dynamic subcolumns for evolving payloads. Query only the paths
+                you declared; wildcard subcolumn reads are expensive.
+              - Flatten the fields that are filtered or aggregated; keep the long tail in JSON.
+
+              ### Codecs
+
+              Column codecs trade CPU for bytes:
+
+              ```sql
+              event_time DateTime CODEC(DoubleDelta, ZSTD(3)),
+              price      Decimal(18, 4) CODEC(ZSTD(3)),
+              user_id    UInt64 CODEC(T64, LZ4)
+              ```
+
+              | Codec | Best for |
+              | --- | --- |
+              | `Delta` / `DoubleDelta` | Monotonic timestamps and counters |
+              | `Gorilla` | Slowly changing floating-point gauges |
+              | `T64` | Integer columns with a narrow value range |
+              | `ZSTD(level)` | General purpose; level 3 is a good default |
+              | `LZ4` | Fast default when CPU matters more than bytes |
+
+              ### Keys, again
+
+              Put selective, frequently filtered columns first in `ORDER BY`; keep low-cardinality
+              columns later; partition by a time unit only when you really drop or scan by it.
+            keyTakeaways:
+              - Column types are a storage and CPU decision, paid on every query and merge.
+              - LowCardinality helps repeated values and hurts high-cardinality strings.
+              - Nullable adds a null mask and blocks optimizations; avoid it in keys.
+              - Flatten filtered fields and keep the long tail in JSON subcolumns.
+              - Match codecs to data shape; ZSTD(3) is a sane default.
+            practice:
+              - prompt: Which choices usually reduce storage and memory?
+                options:
+                  - LowCardinality(String) for a status column with a few dozen values
+                  - Nullable(String) for every text column by default
+                  - DateTime64(3) only where millisecond precision is genuinely needed
+                  - Delta or DoubleDelta codecs on monotonic timestamps
+                correct: [A, C, D]
+                explanation: Dictionary encoding, deliberate precision and delta codecs all save bytes. Blanket Nullable adds a null mask everywhere and blocks optimizations.
+                difficulty: INTERMEDIATE
+              - prompt: Why should Nullable columns be avoided in the ORDER BY key?
+                options:
+                  - The null mask adds overhead and can disable index optimizations
+                  - Null values sort separately and complicate range pruning
+                  - Nullable columns cannot be compressed
+                  - Nullable columns force synchronous replication
+                correct: [A, B]
+                explanation: Nullable costs a mask and limits some optimizations; null ordering also complicates pruning. Compression and replication are unrelated.
+                difficulty: ADVANCED
+              - prompt: Which statements about codecs are correct?
+                options:
+                  - Codecs can be set per column in the CREATE TABLE statement
+                  - Delta and DoubleDelta suit monotonic timestamps
+                  - Gorilla typically suits slowly changing float gauges
+                  - A codec can only be changed by dropping the table
+                correct: [A, B, C]
+                explanation: Codecs are column-level and can be changed with MODIFY COLUMN; the table does not need to be dropped.
+                difficulty: INTERMEDIATE
+
+          - title: The complete DDL surface
+            subtitle: Tables, partitions, indexes, projections and TTL
+            estimatedMinutes: 28
+            contentMd: |
+              ## Databases and tables
+
+              ```sql
+              CREATE DATABASE IF NOT EXISTS analytics ENGINE = Atomic;
+
+              CREATE TABLE analytics.events
+              (
+                  event_date   Date,
+                  event_time   DateTime64(3, 'UTC'),
+                  merchant_id  UUID,
+                  channel      LowCardinality(String),
+                  amount       Decimal(18, 4),
+                  payload      JSON,
+                  INDEX idx_channel channel TYPE set(64) GRANULARITY 4
+              )
+              ENGINE = MergeTree
+              PARTITION BY toYYYYMM(event_date)
+              ORDER BY (event_date, merchant_id, event_time)
+              TTL event_date + INTERVAL 90 DAY DELETE
+              SETTINGS index_granularity = 8192;
+              ```
+
+              - `CREATE TABLE ... AS SELECT` creates and fills in one statement.
+              - `CREATE TABLE ... LIKE existing` copies the structure.
+              - `CREATE TABLE ... AS table_function(...)` exposes `s3`, `url`, `file`, `mysql`,
+                `postgresql` or `kafka` as a table.
+              - Views: `VIEW`, `MATERIALIZED VIEW`, `REFRESHABLE MATERIALIZED VIEW`, `WINDOW VIEW`,
+                and `DICTIONARY`.
+
+              ### Column and index changes
+
+              ```sql
+              ALTER TABLE analytics.events ADD COLUMN IF NOT EXISTS country LowCardinality(String) AFTER channel;
+              ALTER TABLE analytics.events MODIFY COLUMN amount Decimal(20, 4);
+              ALTER TABLE analytics.events RENAME COLUMN channel TO acquisition_channel;
+              ALTER TABLE analytics.events DROP COLUMN payload;
+              ALTER TABLE analytics.events ADD INDEX idx_country country TYPE bloom_filter(0.01) GRANULARITY 4;
+              ALTER TABLE analytics.events MATERIALIZE INDEX idx_country;
+              ALTER TABLE analytics.events ADD PROJECTION p_by_channel
+              (
+                  SELECT channel, count() GROUP BY channel
+              );
+              ALTER TABLE analytics.events MATERIALIZE PROJECTION p_by_channel;
+              ```
+
+              Adding a column with a default is metadata-only for old parts in most cases; changing a
+              type rewrites parts in the background.
+
+              ### Partitions
+
+              ```sql
+              ALTER TABLE analytics.events DROP PARTITION '202401';
+              ALTER TABLE analytics.events DETACH PARTITION '202401';
+              ALTER TABLE analytics.events ATTACH PARTITION '202401';
+              ALTER TABLE analytics.events REPLACE PARTITION '202401' FROM analytics.events_staging;
+              ALTER TABLE analytics.events MOVE PARTITION '202401' TO DISK 'cold';
+              ALTER TABLE analytics.events FREEZE PARTITION '202401';
+              ```
+
+              `REPLACE PARTITION` is the atomic swap primitive for reprocessing a period. Detach keeps
+              the data on disk but invisible to queries; attach brings it back.
+
+              ### Maintenance statements
+
+              ```sql
+              TRUNCATE TABLE analytics.events;
+              RENAME TABLE analytics.events TO analytics.events_old;
+              EXCHANGE TABLES analytics.events AND analytics.events_new;
+              OPTIMIZE TABLE analytics.events PARTITION '202401' FINAL;
+              OPTIMIZE TABLE analytics.events FINAL DEDUPLICATE BY merchant_id, event_time;
+              SYSTEM STOP MERGES analytics.events;
+              ```
+
+              `EXCHANGE TABLES` is atomic and is the safe way to publish a rebuilt table. `OPTIMIZE`
+              rewrites parts and is expensive at scale.
+
+              ### Cluster-wide DDL
+
+              Use `ON CLUSTER <name>` to run DDL on every node, or a `Replicated` database so the DDL
+              is written once and replicated through Keeper. Never hand-edit schemas on individual
+              shards; drift is invisible until an incident.
+            keyTakeaways:
+              - MergeTree requires an ENGINE and ORDER BY; partitioning and TTL are optional but powerful.
+              - ALTER covers columns, indexes, projections, partitions and TTL.
+              - REPLACE PARTITION and EXCHANGE TABLES are the atomic reprocessing primitives.
+              - OPTIMIZE rewrites parts; keep it out of the hot path.
+              - Apply DDL with ON CLUSTER or a Replicated database to avoid schema drift.
+            practice:
+              - prompt: Which statements are valid ClickHouse DDL?
+                options:
+                  - ALTER TABLE t ADD COLUMN c UInt32 AFTER b
+                  - ALTER TABLE t REPLACE PARTITION '202401' FROM staging_t
+                  - CREATE MATERIALIZED VIEW mv TO target AS SELECT ...
+                  - UPDATE t SET c = 1 WHERE id = 2
+                correct: [A, B, C]
+                explanation: Column changes, atomic partition replacement and materialized views are DDL. Data changes use ALTER TABLE ... UPDATE, which is a mutation, not UPDATE.
+                difficulty: INTERMEDIATE
+              - prompt: How should schema changes be applied consistently across a cluster?
+                options:
+                  - Use the ON CLUSTER clause for the DDL statement
+                  - Use a Replicated database so DDL propagates through Keeper
+                  - Run the DDL manually on each node and hope they match
+                  - Use SYSTEM SYNC REPLICA to apply schema changes
+                correct: [A, B]
+                explanation: ON CLUSTER and Replicated databases are the supported paths for cluster-wide DDL. Manual per-node changes cause drift.
+                difficulty: FOUNDATION
+              - prompt: Which statements about partition and table maintenance DDL are correct?
+                options:
+                  - REPLACE PARTITION atomically swaps a partition from another table
+                  - EXCHANGE TABLES atomically swaps two tables
+                  - DETACH PARTITION keeps data on disk but hides it from queries
+                  - TRUNCATE TABLE rewrites the table row by row
+                correct: [A, B, C]
+                explanation: Replace, exchange and detach are metadata-level operations. TRUNCATE drops data by partitions, not row by row.
+                difficulty: ADVANCED
+
+          - title: Replication and multi-replica clusters
+            subtitle: Keeper, quorum and honest failover
+            estimatedMinutes: 30
+            contentMd: |
+              ## What replication actually does
+
+              In a shard with several replicas, every replica holds a full copy of the same data.
+              Replication protects availability and read throughput. It is coordinated through
+              **ClickHouse Keeper** (or ZooKeeper), which stores metadata and the replication log —
+              never the table data itself.
+
+              ```sql
+              CREATE TABLE analytics.events ON CLUSTER main
+              (
+                  event_date Date,
+                  event_time DateTime64(3),
+                  merchant_id UUID
+              )
+              ENGINE = ReplicatedMergeTree('/clickhouse/tables/{shard}/analytics/events', '{replica}')
+              PARTITION BY toYYYYMM(event_date)
+              ORDER BY (event_date, merchant_id, event_time);
+              ```
+
+              The path must be identical on all replicas and unique per table; `{shard}` and
+              `{replica}` come from the server macros. Getting the path wrong creates two independent
+              replication groups that silently diverge.
+
+              ### The insert path
+
+              1. Any replica accepts the insert and writes a local part.
+              2. It registers the part in Keeper.
+              3. Other replicas fetch the part over the network and add it locally.
+
+              With `internal_replication = true` in the cluster config, a `Distributed` table writes
+              to exactly one replica per shard and lets replication fan out. That is the correct
+              production setting.
+
+              ### Quorum and read-your-writes
+
+              - `insert_quorum = 2` (or `'auto'`) makes the insert wait until the part is stored on
+                that many replicas. It protects against losing an acknowledged write when a node dies.
+              - `insert_quorum_timeout` bounds the wait; a timeout leaves the write in an uncertain
+                state, which is why producers need deduplication tokens.
+              - Reads are eventually consistent by default. `select_sequential_consistency = 1`
+                restricts reads to replicas that have the quorum-committed parts, at the cost of
+                latency and availability.
+
+              ### Replica health and recovery
+
+              `system.replicas` exposes `queue_size`, `absolute_delay`, `is_readonly`,
+              `last_queue_update` and error counters. `system.replication_queue` shows individual
+              queued actions.
+
+              - `SYSTEM SYNC REPLICA db.table` waits until the replica has processed the whole queue.
+              - `SYSTEM RESTART REPLICA db.table` re-initialises the replication session.
+              - `SYSTEM RESTORE REPLICA db.table` re-attaches a replica whose local metadata was lost,
+                using a fresh fetch instead of a full copy.
+
+              Never delete Keeper paths to "fix" replication; that detaches the replica permanently.
+
+              ### Distributed DDL
+
+              `ON CLUSTER` writes the DDL task into Keeper and each node applies it. Watch
+              `system.distributed_ddl_queue` for stuck hosts. A host that is down at DDL time receives
+              the task when it returns, so monitor rather than re-running blindly.
+
+              ### Keeper sizing
+
+              Run 3 or 5 Keeper nodes (an odd quorum), on dedicated small machines or co-located with
+              servers only if you accept the blast radius. Keep it on low-latency storage and watch
+              request latency; Keeper trouble freezes replication and DDL together.
+            keyTakeaways:
+              - Replication copies data within a shard; Keeper stores metadata and the replication log.
+              - The Keeper path and macros define the replica group — a wrong path silently forks it.
+              - insert_quorum protects acknowledged writes; sequential consistency buys read-your-writes.
+              - Monitor queue depth, absolute delay and readonly replicas, not just process liveness.
+              - Use ON CLUSTER or Replicated databases for DDL and watch the distributed DDL queue.
             practice:
               - prompt: Which statements about ReplicatedMergeTree are correct?
                 options:
-                  - Replicas coordinate through ClickHouse Keeper
-                  - Reads are eventually consistent unless sequential consistency is enabled
-                  - Every replica must have an identical shard key
-                  - Replication improves availability
+                  - Replica coordination metadata lives in ClickHouse Keeper
+                  - Other replicas fetch newly inserted parts over the network
+                  - Every insert must be sent to a fixed leader replica
+                  - The Keeper path plus macros identify the replica group
                 correct: [A, B, D]
-                explanation: Keeper coordinates replicas, reads are eventually consistent by default, and replication improves availability. Shard keys apply to Distributed tables, not replica sets.
+                explanation: Keeper holds metadata; any replica can accept a write and others fetch the part. There is no fixed write leader.
                 difficulty: INTERMEDIATE
-              - prompt: A distributed query joins a local table on each shard and returns wrong totals. What is the most likely cause?
+              - prompt: A read must observe the write that the same client just acknowledged. Which choices apply?
                 options:
-                  - The join was not written as GLOBAL JOIN, so each shard joined only its local rows
-                  - The primary index is missing on the Distributed table
-                  - The cluster has too many replicas
-                  - Replication lag always corrupts joins
-                correct: [A]
-                explanation: Non-GLOBAL joins execute per shard against local data. GLOBAL JOIN ships the right-hand side to every shard before joining.
+                  - Set select_sequential_consistency = 1 for the read
+                  - Accept additional read latency as the trade-off
+                  - Set insert_quorum = 1 to guarantee visibility everywhere
+                  - Increase max_threads on the reading replica
+                correct: [A, B]
+                explanation: Sequential consistency restricts reads to replicas that have the committed part and costs latency. Quorum 1 and threads do not provide read-your-writes.
                 difficulty: ADVANCED
-              - prompt: Which signals should you alert on for a replicated cluster?
+              - prompt: Which signals indicate a replica is falling behind?
                 options:
-                  - Replication queue depth and absolute replication delay
-                  - Per-shard active part counts and disk usage
-                  - Distributed DDL queue growth
-                  - Number of queries per user per hour only
+                  - Rising absolute_delay in system.replicas
+                  - A growing replication queue_size
+                  - is_readonly becoming true after a Keeper problem
+                  - A growing number of databases on the server
                 correct: [A, B, C]
-                explanation: Queue depth, delay, part counts and DDL queue growth are leading indicators of replica or shard trouble.
+                explanation: Delay, queue depth and readonly state are the leading indicators. Database count is unrelated.
                 difficulty: FOUNDATION
 
-          - title: Ingestion at scale and materialized views
-            subtitle: Batching, deduplication and pre-aggregation
-            estimatedMinutes: 20
+          - title: Sharding, Distributed tables and joins
+            subtitle: Scale capacity without breaking correctness
+            estimatedMinutes: 28
             contentMd: |
-              ## Insert throughput is a design decision
+              ## Distributed is a view, not storage
 
-              ClickHouse is happiest with **few, large inserts**. Every insert creates at least one part;
-              thousands of tiny parts trigger merges, saturate I/O and slow queries.
+              A `Distributed` table stores no data. It holds a cluster definition and a sharding
+              expression, fans a query out to the local tables on every shard, and merges the
+              results.
 
-              ### The ingestion contract
-
-              - **Batch on the client or in a buffer table.** Target 10k–100k rows per insert.
-              - **Use async inserts** (`async_insert = 1`) for many small producers; ClickHouse buffers
-                and flushes server-side.
-              - **Make retries safe.** Pass `insert_deduplication_token` so repeated delivery does not
-                duplicate rows in a replicated table.
-              - **Send the same schema.** Avoid mixed column sets and nullable surprises across producers.
-
-              ### A typical pipeline
-
-              ```text
-              application -> Kafka -> Kafka table engine -> materialized view -> MergeTree target
+              ```sql
+              CREATE TABLE analytics.events_distributed AS analytics.events
+              ENGINE = Distributed('main', 'analytics', 'events', cityHash64(merchant_id));
               ```
 
-              The view transforms and enriches each new block; the MergeTree target stores the result
-              with the right ORDER BY and TTL.
+              `sharding_key` decides which shard receives a row. Choose a high-cardinality,
+              evenly-distributed column that also appears in common filters. Low-cardinality keys
+              create hot shards; random keys spread writes but destroy co-location for joins.
 
-              ### Materialized views, honestly
+              ### Correctness rules for distributed queries
 
-              - They fire on **new inserts only** — creating one does not backfill history.
-              - Backfill with `INSERT INTO target SELECT ...` or a scheduled job.
-              - Keep the target table's ORDER BY aligned with the aggregation queries it must serve.
-              - `AggregatingMergeTree` + `-State`/`-Merge` combinators store partial aggregates cheaply.
-              - Refreshable materialized views exist for periodic recomputation, but they are a
-                different tool with different semantics.
+              - A plain `JOIN` runs **independently on each shard** against local data. With sharded
+                dimensions, the result is wrong, not just slow.
+              - `GLOBAL JOIN` and `GLOBAL IN` ship the right-hand side to every shard first. Use them
+                whenever the right-hand table is not guaranteed to be co-located and complete.
+              - `distributed_product_mode` controls how `IN`/`JOIN` with distributed tables behave;
+                `local` is a common performance choice only when data is co-located.
+              - `optimize_skip_unused_shards = 1` lets the initiator skip shards when the sharding key
+                has a constant predicate.
+              - `max_parallel_replicas` reads the same shard from several replicas; it helps large
+                scans but multiplies load.
 
-              ### Data quality guardrails
+              ### Shard key design
 
-              - Validate schema and nullability at the producer boundary, not in dashboards.
-              - Track rejected rows explicitly; do not silently drop bad events.
-              - Monitor `system.parts`, `system.mutations` and `system.asynchronous_metrics`.
-              - Reconcile row counts between Kafka offsets and the target table daily.
+              1. Spread rows evenly — check shard sizes, not just averages.
+              2. Co-locate tables that are joined often on the same key.
+              3. Prefer a stable business key over a random UUID.
+              4. Treat the key as immutable: changing it means rewriting and redistributing data.
+
+              ### Real-time complex joins are the wrong default
+
+              ClickHouse can join, but a large fact-to-fact join at query time is a shuffle with
+              memory pressure and unpredictable latency. For dashboards:
+
+              - Broadcast small dimensions (`GLOBAL JOIN`, dictionaries).
+              - Pre-join at ingestion into a wide fact table.
+              - Pre-aggregate in a materialized view keyed by the dimensions the dashboard uses.
+              - Push large-to-large joins to a batch pipeline, not a 200 ms dashboard query.
+
+              ### Resharding
+
+              There is no online resharding. The practical path is a new Distributed table with the
+              new key, a backfill per shard, a validation window and an atomic cutover at the
+              application layer. Plan it before the first insert, not after the first hot shard.
             keyTakeaways:
-              - Batch writes and make retries idempotent with deduplication tokens.
-              - Kafka engine plus materialized view is the standard streaming pattern.
-              - Materialized views do not backfill history; plan an explicit backfill.
-              - Monitor parts, mutations and offsets — not only query latency.
+              - Distributed tables fan out queries and merge results; data lives in local tables.
+              - Plain joins execute per shard and silently return wrong aggregates unless co-located.
+              - GLOBAL JOIN / GLOBAL IN ship the right-hand side to every shard for correctness.
+              - Shard keys must spread load, co-locate joins and be treated as immutable.
+              - Avoid fact-to-fact real-time joins; pre-join or pre-aggregate instead.
+            practice:
+              - prompt: Which statements about Distributed tables are correct?
+                options:
+                  - They store no rows themselves; data lives in local tables
+                  - The sharding key decides which shard receives each row
+                  - A plain JOIN may execute per shard and return wrong aggregates
+                  - They require a separate copy of all data on every shard
+                correct: [A, B, C]
+                explanation: Distributed is a logical view with a sharding expression. It does not duplicate all data on every shard.
+                difficulty: INTERMEDIATE
+              - prompt: A cross-shard join returns totals that are too small. Which changes address the cause?
+                options:
+                  - Rewrite the join as GLOBAL JOIN
+                  - Use GLOBAL IN for the filtered dimension
+                  - Set join_use_nulls = 1
+                  - Add more replicas to each shard
+                correct: [A, B]
+                explanation: Per-shard local joins only see local dimension rows. GLOBAL variants broadcast the right-hand side so each shard joins against complete data.
+                difficulty: ADVANCED
+              - prompt: Which practices avoid expensive real-time joins in dashboards?
+                options:
+                  - Denormalise dimensions into the fact table at ingestion
+                  - Use dictionaries for small, slowly changing dimensions
+                  - Broadcast a small dimension to all shards
+                  - Shuffle two large fact tables on every dashboard refresh
+                correct: [A, B, C]
+                explanation: Pre-joining, dictionaries and broadcast dimensions keep query-time joins small. Fact-to-fact shuffles belong in batch processing.
+                difficulty: INTERMEDIATE
+
+          - title: Ingestion engineering
+            subtitle: Batch, buffer, deduplicate and backfill safely
+            estimatedMinutes: 28
+            contentMd: |
+              ## Part pressure is the first failure mode
+
+              Every insert creates at least one part. Thousands of tiny parts per partition overwhelm
+              merges, produce `Too many parts` errors and slow every query. The fix is a write
+              contract, not a tuning flag.
+
+              ### The contract
+
+              - Batch to roughly **10k–100k rows** per insert, or a few MB to tens of MB per request.
+              - Keep inserts per table in the single digits per second; aggregate at the producer.
+              - Send a stable schema; avoid varying column sets between producers.
+              - Make retries idempotent with `insert_deduplication_token`.
+
+              ### Async inserts
+
+              For many small producers, let the server buffer:
+
+              ```sql
+              INSERT INTO analytics.events
+              SETTINGS async_insert = 1, wait_for_async_insert = 1, async_insert_busy_timeout_ms = 1000
+              VALUES ...
+              ```
+
+              `wait_for_async_insert = 1` gives the client an acknowledgement after the flush, which
+              is the safer default. With `0`, the client gets an early ack and errors may only appear
+              later. Tune `async_insert_max_data_size` and the timeout to the ingestion rate.
+
+              ### Deduplication
+
+              For replicated tables, ClickHouse hashes inserted blocks and remembers them inside
+              `replicated_deduplication_window`. Sending `insert_deduplication_token` with a stable
+              value per logical batch makes retries safe across replicas and restarts. Non-replicated
+              tables do not deduplicate automatically; design idempotency at the producer.
+
+              ### Kafka and streaming
+
+              The standard pattern is:
+
+              ```text
+              Kafka topic -> Kafka table engine -> materialized view -> MergeTree target
+              ```
+
+              The Kafka engine consumes and exposes blocks; the view transforms and writes them. Key
+              points:
+
+              - Consumers are coordinated through Keeper; `kafka_num_consumers` controls parallelism.
+              - Kafka offsets are committed as blocks are consumed, so a crash can reprocess a small
+                window. The target must tolerate duplicates.
+              - Use `ReplacingMergeTree` or deduplication tokens when exactly-once semantics are
+                required at the storage layer.
+              - Monitor `system.kafka_consumers` for lag and errors.
+
+              ### Backfill
+
+              Backfilling history with one enormous `INSERT SELECT` creates huge parts and a long
+              transaction-like load. Instead:
+
+              1. Insert per partition or per month.
+              2. Cap block sizes (`max_insert_block_size`).
+              3. Watch `system.parts` and `system.merges` during the load.
+              4. For reprocessing, write to a staging table and `REPLACE PARTITION`.
+
+              ### Guardrails
+
+              - Track rejected rows explicitly; never silently drop malformed events.
+              - Alert on active parts per partition and on `system.mutations` backlog.
+              - Reconcile source offsets or counts with the target table daily.
+            keyTakeaways:
+              - Batch aggressively; small frequent inserts are the primary operational risk.
+              - Async inserts buffer server-side and need a deliberate wait policy.
+              - Deduplication tokens make retries idempotent on replicated tables.
+              - Kafka plus materialized view is the streaming standard; design the target for duplicates.
+              - Backfill in partitions and publish with REPLACE PARTITION.
             practice:
               - prompt: Which techniques reduce part pressure from high-frequency producers?
                 options:
-                  - Client-side batching into larger inserts
-                  - Server-side async inserts with a flush interval
-                  - One row per HTTP request with default settings
-                  - Buffering through Kafka before writing to ClickHouse
+                  - Client-side batching into 10k–100k row inserts
+                  - Server-side async inserts with a flush timeout
+                  - One HTTP request per event with default settings
+                  - Buffering events through Kafka before writing
                 correct: [A, B, D]
-                explanation: Batching and buffering both reduce part creation. One row per request is the anti-pattern that causes it.
+                explanation: Batching, async buffering and a queue reduce part creation. One request per event is the anti-pattern.
                 difficulty: FOUNDATION
-              - prompt: Which statements about materialized views are correct?
+              - prompt: Which statements about insert deduplication are correct?
                 options:
-                  - They process blocks inserted into the source table
-                  - Creating one does not populate historical rows
-                  - AggregatingMergeTree with -State and -Merge supports partial aggregates
-                  - They can replace the need for an ORDER BY on the target table
+                  - insert_deduplication_token makes retried batches idempotent
+                  - Replicated tables remember recent block hashes within a configured window
+                  - Non-replicated tables do not deduplicate automatically
+                  - Deduplication is guaranteed forever without configuration
                 correct: [A, B, C]
-                explanation: Materialized views transform new inserts, need explicit backfill, and aggregate states are merged at query time. The target table still needs a suitable ORDER BY.
+                explanation: Tokens and the replicated dedup window provide bounded idempotency. Plain MergeTree tables need producer-side idempotency.
                 difficulty: ADVANCED
-              - prompt: Retries after a network timeout are creating duplicate rows. What is the best fix?
+              - prompt: A two-year backfill must be loaded without destabilising the cluster. Which approach is safest?
                 options:
-                  - Send a stable insert_deduplication_token with each retried batch
-                  - Switch the table to ReplacingMergeTree without a version column
-                  - Add OPTIMIZE TABLE after every insert
-                  - Deduplicate in the dashboard query only
-                correct: [A]
-                explanation: Deduplication tokens make retried batches idempotent. Optimising after every insert is expensive, and dashboard-only dedupe leaves duplicate data everywhere else.
+                  - Insert month by month into a staging table and replace partitions
+                  - Cap max_insert_block_size and monitor parts and merges during the load
+                  - Run one massive INSERT SELECT for the entire history
+                  - Disable merges permanently before starting
+                correct: [A, B]
+                explanation: Partition-sized loads and block caps keep part counts healthy. A single enormous insert creates huge parts, and permanently disabling merges is not a load strategy.
                 difficulty: INTERMEDIATE
 
-          - title: Operations, retention and cost control
-            subtitle: Keep the cluster boring
-            estimatedMinutes: 18
+          - title: Query performance and read reduction
+            subtitle: EXPLAIN, PREWHERE, indexes and projections
+            estimatedMinutes: 26
             contentMd: |
-              ## Operate for the next year, not the next demo
+              ## Performance is a reading problem
 
-              Analytical clusters usually fail slowly: disks fill, parts multiply, merges fall behind,
-              and one team's ad-hoc query consumes the shared budget.
+              ClickHouse is fast because it reads little. When a query is slow, find out what it
+              actually read before changing any setting.
+
+              ### Diagnose
+
+              - `EXPLAIN indexes = 1 SELECT ...` shows partitions and granules pruned by the primary
+                index and skip indexes.
+              - `EXPLAIN PIPELINE` shows the execution graph; `EXPLAIN PLAN` shows the logical plan.
+              - `system.query_log` has `read_rows`, `read_bytes`, `memory_usage`, `query_duration_ms`
+                and `ProfileEvents` such as `SelectedParts` and `SelectedMarks`.
+              - `system.trace_log` and `EXPLAIN ESTIMATE` help with larger investigations.
+
+              ### Skip indexes
+
+              ```sql
+              ALTER TABLE analytics.events
+                  ADD INDEX idx_country country TYPE bloom_filter(0.01) GRANULARITY 4;
+              ```
+
+              - `minmax` for ranges on a column that correlates with the sort key.
+              - `set(N)` for a bounded set of values.
+              - `bloom_filter(p)` for equality on high-cardinality strings.
+              - `ngrambf_v1` / `tokenbf_v1` for text substring and token search.
+
+              Skip indexes prune granules; they do not replace a good `ORDER BY`.
+
+              ### PREWHERE and WHERE
+
+              `PREWHERE` applies a cheap, selective filter before reading the remaining columns.
+              ClickHouse often moves predicates automatically, but explicit `PREWHERE` helps when the
+              optimizer guesses wrong. Both must be sargable: `toDate(ts) = today()` defeats pruning,
+              while `ts >= today()` does not.
+
+              ### Projections
+
+              A projection stores the same data in a different sort order or aggregation, and the
+              optimizer can pick it automatically.
+
+              ```sql
+              ALTER TABLE analytics.events
+                  ADD PROJECTION p_channel_daily
+                  (
+                      SELECT toDate(event_time) AS d, channel, count() GROUP BY d, channel
+                  );
+              ```
+
+              Projections are best for a small, repeated set of alternate read patterns. Each one adds
+              write amplification and storage.
+
+              ### Aggregation cost
+
+              - `uniq()` is approximate and cheap; `uniqExact()` is exact and memory-hungry.
+              - `quantileTDigest()` is approximate; `quantileExact()` is exact.
+              - High-cardinality `GROUP BY` can exceed memory. Set
+                `max_bytes_before_external_group_by` and `max_bytes_before_external_order_by`.
+              - `max_memory_usage` per query and resource quotas protect the node.
+              - `max_execution_time`, `max_result_rows` and `max_rows_to_read` protect user-facing
+                endpoints from accidental full scans.
+
+              ### Reading less
+
+              Select only needed columns; avoid `SELECT *` on wide tables; filter on partition and
+              sort-key columns; use `LIMIT` with a sorted key; cache repeated dashboard queries with
+              the query result cache or a pre-aggregated view.
+            keyTakeaways:
+              - Measure read rows, read bytes and selected marks before tuning settings.
+              - Skip indexes prune granules but never replace ORDER BY.
+              - PREWHERE and sargable predicates cut IO; wrapping columns in functions defeats pruning.
+              - Projections serve a small set of alternate read patterns at a write cost.
+              - Approximate aggregates and memory limits keep large GROUP BY queries alive.
+            practice:
+              - prompt: Which tools reveal why a ClickHouse query is slow?
+                options:
+                  - EXPLAIN indexes = 1 to see pruning
+                  - system.query_log for read rows, bytes and memory
+                  - ProfileEvents such as SelectedMarks in the query log
+                  - Dropping all indexes and retrying
+                correct: [A, B, C]
+                explanation: Pruning, execution history and profile events explain cost. Dropping indexes is destructive, not diagnostic.
+                difficulty: INTERMEDIATE
+              - prompt: Which settings protect a node from a large aggregation?
+                options:
+                  - max_bytes_before_external_group_by to spill aggregation to disk
+                  - max_memory_usage aligned with the node profile
+                  - max_execution_time to bound runaway queries
+                  - max_threads set to an extreme value
+                correct: [A, B, C]
+                explanation: Spilling, memory limits and time bounds contain cost. Very high thread counts increase pressure rather than protect the node.
+                difficulty: ADVANCED
+              - prompt: Which statements about PREWHERE are correct?
+                options:
+                  - It applies a filter before reading all selected columns
+                  - ClickHouse can move predicates to PREWHERE automatically
+                  - It can reduce IO when the filter is selective
+                  - It is always equivalent to running the query twice
+                correct: [A, B, C]
+                explanation: PREWHERE reads fewer columns for filtering and is often automatic. It is a single query optimization, not a double execution.
+                difficulty: FOUNDATION
+
+          - title: Materialized views and pre-aggregation
+            subtitle: Pay once at write time, read cheaply forever
+            estimatedMinutes: 26
+            contentMd: |
+              ## A materialized view is an insert trigger
+
+              In ClickHouse a materialized view runs its query over each newly inserted block and
+              writes the result into a target table. It does not store raw rows and it does not
+              backfill history.
+
+              ```sql
+              CREATE TABLE analytics.daily_channel
+              (
+                  day Date,
+                  channel LowCardinality(String),
+                  events UInt64,
+                  amount SimpleAggregateFunction(sum, Decimal(18, 4))
+              )
+              ENGINE = AggregatingMergeTree
+              ORDER BY (day, channel);
+
+              CREATE MATERIALIZED VIEW analytics.mv_daily_channel
+              TO analytics.daily_channel
+              AS
+              SELECT
+                  toDate(event_time) AS day,
+                  channel,
+                  count() AS events,
+                  sum(amount) AS amount
+              FROM analytics.events
+              GROUP BY day, channel;
+              ```
+
+              `TO target` is the explicit form and is easier to operate than the implicit target that
+              ClickHouse creates for `AS SELECT` without `TO`.
+
+              ### POPULATE and backfill
+
+              `POPULATE` fills the view at creation time, but it is not atomic with concurrent inserts:
+              rows arriving during the fill can be missed. Prefer creating the view empty, then
+              backfilling explicitly:
+
+              ```sql
+              INSERT INTO analytics.daily_channel
+              SELECT toDate(event_time), channel, count(), sum(amount)
+              FROM analytics.events
+              WHERE event_time < now()
+              GROUP BY 1, 2;
+              ```
+
+              ### Aggregate states
+
+              For `AggregatingMergeTree`, store intermediate states, not final values:
+
+              ```sql
+              CREATE TABLE analytics.uniq_merchants
+              (
+                  day Date,
+                  channel LowCardinality(String),
+                  merchants AggregateFunction(uniq, UUID)
+              )
+              ENGINE = AggregatingMergeTree
+              ORDER BY (day, channel);
+              ```
+
+              Write with `-State` (`uniqState(merchant_id)`) and read with `-Merge`
+              (`uniqMerge(merchants)`). `SimpleAggregateFunction` covers plain `sum`, `min`, `max`
+              and similar functions without state plumbing.
+
+              ### Refreshable materialized views
+
+              `REFRESH EVERY 1 HOUR` recomputes the whole query on a schedule and replaces or appends
+              the target. Use it for expensive reports that cannot be maintained incrementally.
+              Incremental views stay fresher and cheaper; refreshable ones are simpler to reason
+              about for complex joins.
+
+              ### Operational cautions
+
+              - Views are triggered by inserts, so bulk backfills also fire them. Disable or account
+                for that during reprocessing.
+              - Chained views make ordering and failure analysis hard; prefer one well-defined hop.
+              - A view with a join can amplify write cost and memory. Keep the right-hand side small
+                or use a dictionary.
+              - Monitor the target table's parts and merges like any other table.
+            keyTakeaways:
+              - A materialized view transforms new inserts; it never backfills on its own.
+              - Prefer TO target and explicit backfill over POPULATE.
+              - AggregatingMergeTree with -State/-Merge stores partial aggregates efficiently.
+              - Refreshable views are for periodic full recomputation of complex reports.
+              - Chained views and join-heavy views add operational risk; keep them simple.
+            practice:
+              - prompt: Which statements about ClickHouse materialized views are correct?
+                options:
+                  - They process blocks as they are inserted into the source table
+                  - They do not automatically backfill historical data
+                  - The TO target form is easier to operate than an implicit target
+                  - POPULATE is the recommended production default
+                correct: [A, B, C]
+                explanation: Materialized views transform new inserts and need an explicit backfill. POPULATE is convenient but misses concurrent inserts and is not the production default.
+                difficulty: INTERMEDIATE
+              - prompt: What does AggregatingMergeTree with -State and -Merge enable?
+                options:
+                  - Storing partial aggregate states instead of final values
+                  - Merging those states at query time for exact results
+                  - Retaining every raw row in the target table
+                  - Replacing the need for an ORDER BY
+                correct: [A, B]
+                explanation: Aggregate states are merged at read time and save storage. Raw rows are not retained, and the target still needs a suitable ORDER BY.
+                difficulty: ADVANCED
+              - prompt: When is a refreshable materialized view the better choice?
+                options:
+                  - A complex report that is expensive to maintain incrementally
+                  - A periodic full recomputation is acceptable
+                  - The dashboard requires sub-second freshness on every insert
+                  - The view must replace raw event storage
+                correct: [A, B]
+                explanation: Refreshable views trade freshness for simpler periodic recomputation. Sub-second freshness needs incremental views, and views do not replace raw storage.
+                difficulty: INTERMEDIATE
+
+          - title: Mutations, deletes and append-only modelling
+            subtitle: Change data without rewriting the world
+            estimatedMinutes: 26
+            contentMd: |
+              ## Why mutations are expensive
+
+              `ALTER TABLE ... UPDATE` and `ALTER TABLE ... DELETE` are **mutations**. They do not
+              edit rows in place; ClickHouse rewrites every affected part in the background. A
+              mutation on a large table:
+
+              - reads and rewrites whole parts,
+              - competes with merges for IO and CPU,
+              - can take minutes or hours,
+              - cannot be rolled back, and
+              - shows up in `system.mutations` as a growing backlog.
+
+              ```sql
+              ALTER TABLE analytics.events UPDATE amount = 0 WHERE merchant_id = '...' SETTINGS mutations_sync = 1;
+              ```
+
+              `mutations_sync = 1` waits for the local replica; `2` waits for all replicas. Waiting
+              does not make the rewrite cheap.
+
+              ### Lightweight deletes
+
+              ```sql
+              DELETE FROM analytics.events WHERE merchant_id = '...';
+              ```
+
+              Lightweight delete marks rows with a mask (`_row_exists`), so the delete returns
+              quickly; scans filter masked rows until merges physically remove them. It is far better
+              than a mutation for occasional user-driven deletes, but still not free.
+
+              ### Append-only patterns
+
+              Prefer writing a new row over rewriting an old one.
+
+              | Need | Pattern |
+              | --- | --- |
+              | Latest value per key | `ReplacingMergeTree(version)` |
+              | Delete-then-reinsert | `ReplacingMergeTree(version, is_deleted)` |
+              | Additive corrections | `SummingMergeTree` or `CollapsingMergeTree` |
+              | Full history with current view | Append changes, build a `GROUP BY` or `FINAL` view |
+              | Bulk retention | `TTL` or `DROP PARTITION` |
+
+              `ReplacingMergeTree(ver, is_deleted)` is the workhorse for CDC: each change appends a
+              new version, and merges keep the highest version per key. `is_deleted = 1` tombstones a
+              key. Exact reads use `FINAL` or a materialized view that collapses the data.
+
+              ### CollapsingMergeTree
+
+              `CollapsingMergeTree(sign)` cancels `+1` and `-1` rows with identical keys. It requires
+              strict ordering of the pair, which is fragile in distributed ingestion.
+              `VersionedCollapsingMergeTree(sign, version)` tolerates out-of-order arrival and is the
+              safer choice when producers are concurrent.
 
               ### Retention with TTL
 
-              - Define TTL per table: `TTL event_date + INTERVAL 90 DAY DELETE`.
-              - Tier older data: `TTL event_date + INTERVAL 30 DAY TO VOLUME 'cold'`.
-              - Move very old data to object storage with `TO DISK`/`TO VOLUME` or tiered storage.
-              - TTL is asynchronous — monitor `system.parts` to confirm expirations actually run.
+              For retention, `TTL event_date + INTERVAL 90 DAY DELETE` or dropping whole partitions is
+              dramatically cheaper than row-level deletes. Design the partition key so retention can
+              be expressed as a partition operation.
 
-              ### Disk, memory and merges
+              ### The rule
 
-              - Watch `system.parts` per partition and `system.merges` for long-running merges.
-              - Keep `max_bytes_before_external_group_by` and `..._order_by` set so large aggregations
-                spill to disk instead of triggering OOM kills.
-              - Use `max_memory_usage` and resource quotas per user or workload class.
-              - Review compression codecs (`ZSTD`, `Delta`, `DoubleDelta`) — storage cost is often
-                dominated by a handful of wide columns.
-
-              ### Query governance
-
-              - Separate interactive dashboards from batch ETL with resource quotas.
-              - Use `max_execution_time` and `max_result_rows` for user-facing endpoints.
-              - Turn on the query log and review the top consumers weekly.
-              - Limit `SELECT *` at the API layer; projections and views expose only needed columns.
-
-              ### Backup, upgrade and failure drills
-
-              - Back up with `BACKUP`/`RESTORE` to object storage; test restores, not just backups.
-              - Upgrade one replica at a time and watch replication delay before moving on.
-              - Run a replica-failure and a disk-full drill each quarter.
-              - Document the runbook: who pages, what they check, and how to pause ingestion safely.
-
-              A mature ClickHouse deployment is measured by boring weeks, not benchmark screenshots.
+              If an update is part of the normal write path, your model is wrong. Model the change as
+              an appended row and let merges or views produce the current state.
             keyTakeaways:
-              - TTL and tiered storage control retention and storage cost.
-              - Memory limits and spilling prevent OOM kills on large aggregations.
-              - Resource quotas separate dashboards from ETL workloads.
-              - Backups, upgrades and failure drills are part of the operating model.
+              - Mutations rewrite parts in the background and are costly, asynchronous and irreversible.
+              - Lightweight DELETE masks rows quickly but still needs merges to reclaim space.
+              - ReplacingMergeTree with a version column models CDC without mutations.
+              - CollapsingMergeTree requires ordered pairs; the versioned variant tolerates disorder.
+              - TTL and partition drops are the cheapest retention mechanisms.
             practice:
-              - prompt: Which levers reduce ClickHouse storage cost without dropping required data?
+              - prompt: Why are ALTER UPDATE and ALTER DELETE expensive in ClickHouse?
                 options:
-                  - TTL rules that expire or move data to cold volumes
-                  - Better compression codecs on wide columns
-                  - Increasing the number of small partitions
-                  - Tiered storage to object storage for rarely read data
-                correct: [A, B, D]
-                explanation: Retention, compression and tiering all reduce cost. More tiny partitions increase overhead.
-                difficulty: INTERMEDIATE
-              - prompt: A large GROUP BY query is being OOM-killed. Which settings help first?
-                options:
-                  - max_bytes_before_external_group_by so aggregation spills to disk
-                  - A per-user memory quota that matches the query profile
-                  - Disabling the query log to free memory
-                  - Increasing partitions to parallelise the read
-                correct: [A, B]
-                explanation: External aggregation and realistic quotas protect the node. The query log is not the memory driver, and more partitions do not fix memory.
-                difficulty: ADVANCED
-              - prompt: Which operational practices are expected for a production ClickHouse cluster?
-                options:
-                  - Testing restores from backups, not only taking backups
-                  - Rolling upgrades with replication-delay checks between replicas
-                  - Quarterly failure and disk-full drills
-                  - Deleting the runbook to encourage improvisation
+                  - They rewrite entire affected parts in the background
+                  - They compete with merges for IO and CPU
+                  - They are asynchronous and can accumulate a backlog
+                  - They are free because only metadata changes
                 correct: [A, B, C]
-                explanation: Restore tests, controlled rolling upgrades and drills are core operational hygiene.
+                explanation: Mutations rewrite parts, contend with merges and queue asynchronously. They are not metadata-only operations.
                 difficulty: FOUNDATION
+              - prompt: Which patterns avoid frequent mutations on an append-only fact table?
+                options:
+                  - Append versions and read with ReplacingMergeTree
+                  - Use CollapsingMergeTree sign pairs for corrections
+                  - Use TTL or partition drops for retention
+                  - Run an UPDATE mutation every hour for every change
+                correct: [A, B, C]
+                explanation: Append-only engines, collapsing and partition-level retention avoid rewrites. Hourly UPDATE mutations are the anti-pattern.
+                difficulty: INTERMEDIATE
+              - prompt: Which statements about lightweight DELETE are correct?
+                options:
+                  - It marks rows with a mask instead of rewriting parts immediately
+                  - Scans filter masked rows until merges remove them
+                  - Merges eventually reclaim the space
+                  - It physically deletes rows instantly on every replica
+                correct: [A, B, C]
+                explanation: Lightweight deletes are mask-based and fast; physical removal happens during merges, not instantly.
+                difficulty: ADVANCED
+
+          - title: Security, RBAC and TLS everywhere
+            subtitle: Users, roles, quotas and secure connections
+            estimatedMinutes: 27
+            contentMd: |
+              ## Access control in SQL
+
+              Modern ClickHouse manages users and grants in SQL rather than only in `users.xml`.
+
+              ```sql
+              CREATE USER svc_dashboard IDENTIFIED WITH sha256_password BY '...';
+              CREATE ROLE analyst;
+              GRANT SELECT ON analytics.* TO analyst;
+              GRANT analyst TO svc_dashboard;
+
+              CREATE ROW POLICY tenant_filter ON analytics.events
+                  FOR SELECT USING tenant_id = currentUser();
+
+              CREATE QUOTA dashboard_quota FOR INTERVAL 1 hour MAX queries 1000, result_rows 10000000 TO analyst;
+              CREATE SETTINGS PROFILE dashboard_profile SETTINGS max_execution_time = 30, max_memory_usage = 4000000000 TO analyst;
+              ```
+
+              - Prefer roles over per-user grants; grant the role, not the table.
+              - Row policies implement multi-tenant isolation at the server, not in dashboards.
+              - Settings profiles and quotas protect shared clusters from one team's ad-hoc query.
+              - Restrict `access_management` to administrators; audit changes.
+
+              ### Network exposure
+
+              - `listen_host` should bind only the interfaces you intend to expose.
+              - Keep the native port `9000` and HTTP port `8123` private; expose TLS ports instead.
+              - Separate interactive users from ingestion users with different quotas and profiles.
+              - Never expose Keeper or inter-server ports to the internet.
+
+              ### Server-side TLS
+
+              ```xml
+              <openSSL>
+                <server>
+                  <certificateFile>/etc/clickhouse-server/certs/server.crt</certificateFile>
+                  <privateKeyFile>/etc/clickhouse-server/certs/server.key</privateKeyFile>
+                  <caConfig>/etc/clickhouse-server/certs/ca.crt</caConfig>
+                  <verificationMode>strict</verificationMode>
+                  <loadDefaultCAFile>true</loadDefaultCAFile>
+                  <cacheSessions>true</cacheSessions>
+                  <disableProtocols>sslv2,sslv3</disableProtocols>
+                  <preferServerCiphers>true</preferServerCiphers>
+                </server>
+              </openSSL>
+              ```
+
+              ```xml
+              <tcp_port_secure>9440</tcp_port_secure>
+              <https_port>8443</https_port>
+              ```
+
+              `verificationMode = strict` requires clients to present a certificate signed by the
+              configured CA (mutual TLS). Use `relaxed` or `none` only inside a trusted network.
+
+              ### Local development with self-signed certificates
+
+              ```bash
+              openssl req -x509 -newkey rsa:4096 -sha256 -days 365 -nodes \
+                -keyout server.key -out server.crt \
+                -subj "/CN=localhost" \
+                -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+              ```
+
+              The subject alternative name matters: modern clients reject a certificate whose SAN
+              does not match `localhost` or `127.0.0.1`, even if the CN does.
+
+              ### Client connections
+
+              - Native TLS:
+                `clickhouse-client --secure --port 9440 --ca_file ca.crt` (add `--cert` and `--key`
+                for mutual TLS).
+              - HTTPS:
+                `curl --cacert ca.crt https://localhost:8443/?query=SELECT%201 --user default:...`
+              - JDBC:
+                `jdbc:clickhouse://host:8443/db?ssl=true&sslmode=strict&sslrootcert=/certs/ca.crt`
+                (the exact `sslmode` values depend on the driver version; `strict` verifies the chain
+                and hostname).
+              - Python `clickhouse-driver`:
+                `Client(host, secure=True, verify=True, ca_certs='ca.crt')`.
+              - DBeaver: enable SSL in the driver properties and point to the CA certificate.
+
+              `--accept-invalid-certificate` and `sslmode=none` are debugging aids. Never ship them
+              to production; they defeat the point of TLS.
+            keyTakeaways:
+              - Manage users, roles, row policies, quotas and settings profiles in SQL.
+              - Grants attach to roles; row policies enforce multi-tenant isolation server-side.
+              - Expose only TLS ports and keep native, HTTP and Keeper ports private.
+              - Server TLS needs certificate, key and CA; strict mode enables mutual TLS.
+              - Match SANs for local self-signed certs and verify the CA in every client.
+            practice:
+              - prompt: Which statements about secure ClickHouse connections are correct?
+                options:
+                  - tcp_port_secure usually listens on 9440 and https_port on 8443
+                  - certificateFile and privateKeyFile configure the server certificate
+                  - verificationMode strict requires clients to present a certificate from the CA
+                  - Enabling TLS removes the need for authentication
+                correct: [A, B, C]
+                explanation: TLS ports, server certificate settings and strict verification are correct. TLS encrypts the channel; it does not replace user authentication or grants.
+                difficulty: INTERMEDIATE
+              - prompt: How can a client connect securely to a locally running ClickHouse instance?
+                options:
+                  - clickhouse-client --secure --port 9440 --ca_file ca.crt
+                  - JDBC with ssl=true, sslmode=strict and sslrootcert pointing at the CA
+                  - curl --cacert ca.crt https://localhost:8443/...
+                  - Plain HTTP on 8123 over the public internet
+                correct: [A, B, C]
+                explanation: Native TLS, JDBC and HTTPS with a trusted CA are the supported paths. Plain HTTP is unencrypted and must not cross untrusted networks.
+                difficulty: FOUNDATION
+              - prompt: Which access-control objects can be created with ClickHouse SQL?
+                options:
+                  - CREATE ROLE and GRANT SELECT ON db.* TO role
+                  - CREATE ROW POLICY for tenant isolation
+                  - CREATE QUOTA and CREATE SETTINGS PROFILE
+                  - CREATE ROLE only through users.xml
+                correct: [A, B, C]
+                explanation: ClickHouse supports SQL-driven RBAC, row policies, quotas and settings profiles. users.xml is not required.
+                difficulty: ADVANCED
+
+          - title: Observability, backup and operations
+            subtitle: System tables, alerts and restore drills
+            estimatedMinutes: 25
+            contentMd: |
+              ## The system schema is the control panel
+
+              | Table | Answers |
+              | --- | --- |
+              | `system.query_log` | What ran, how long, how many rows and bytes, memory, errors |
+              | `system.query_thread_log` | Per-thread detail for a query |
+              | `system.parts` | Active parts, rows and bytes per partition |
+              | `system.merges` | Merge progress and memory |
+              | `system.mutations` | Mutation progress, failures and age |
+              | `system.replicas` | Queue size, delay and readonly state |
+              | `system.replication_queue` | Individual queued replication actions |
+              | `system.distributed_ddl_queue` | Cluster DDL status per host |
+              | `system.processes` | Currently running queries |
+              | `system.errors` | Error counters |
+              | `system.asynchronous_metrics` | Background metrics such as disk and memory |
+
+              `query_log` is flushed periodically (default every 7.5 seconds), so very recent queries
+              may not be visible yet. Failed queries are recorded with the exception text; use them,
+              not application logs, to find the real cause.
+
+              ### Metrics and alerts
+
+              Export `/metrics` (Prometheus) and alert on:
+
+              - active parts per partition (for example, above 300),
+              - replication `absolute_delay` and `queue_size`,
+              - mutation backlog and oldest mutation age,
+              - disk free space and merge memory,
+              - Keeper request latency and errors,
+              - long-running queries and memory limit exceptions,
+              - failed inserts by producer.
+
+              Alert on symptoms that precede outages, not only on "host down". A cluster can be up
+              and unusable.
+
+              ### Backups
+
+              ```sql
+              BACKUP TABLE analytics.events TO S3('https://storage.example/bucket/backups/events', 'key', 'secret');
+              RESTORE TABLE analytics.events FROM S3('...');
+              ```
+
+              `BACKUP`/`RESTORE` can target local disks, S3, GCS or Azure. ClickHouse-backup is a
+              popular wrapper for incremental and scheduled backups. For replicated tables, one
+              replica's backup is sufficient for data; Keeper metadata is recreated by the cluster.
+
+              **A backup you have never restored is a hope.** Run a restore into a scratch database on
+              a schedule and verify row counts and recent partitions.
+
+              ### Retention and tiered storage
+
+              Storage policies map volumes to disks. With TTL `TO VOLUME 'cold'`, old parts move to
+              cheaper storage. Combine with `TTL ... DELETE` for final expiry. Moving parts is
+              asynchronous; confirm with `system.parts` and `system.moves`.
+
+              ### Upgrades and capacity
+
+              - Upgrade one replica at a time and wait for replication delay to return to normal.
+              - Read release notes for settings and format changes; test in staging first.
+              - Keep headroom for merges: disk usage above roughly 70–80% is a warning.
+              - Scale reads with replicas; scale capacity with shards. Do not confuse the two.
+
+              ### Resource governance
+
+              Set `max_concurrent_queries`, per-user memory limits, `max_execution_time` for
+              dashboards and separate quotas for ETL. One runaway query should never take down the
+              cluster for everyone else.
+            keyTakeaways:
+              - query_log, parts, mutations, replicas and merges are the first stop for any incident.
+              - Alert on part counts, replication delay, mutation backlog, disk and Keeper latency.
+              - Backup with BACKUP/RESTORE or clickhouse-backup, and test restores regularly.
+              - TTL plus storage policies implement tiered retention.
+              - Upgrade replica by replica; scale with replicas for reads and shards for capacity.
+            practice:
+              - prompt: Which system tables are useful during an operational incident?
+                options:
+                  - system.parts for part counts and sizes
+                  - system.replicas and system.replication_queue for replication health
+                  - system.mutations for mutation backlog
+                  - system.users for query latency
+                correct: [A, B, C]
+                explanation: Parts, replication and mutations are diagnostic. system.users stores user definitions, not latency.
+                difficulty: FOUNDATION
+              - prompt: Which alerts are meaningful for a production cluster?
+                options:
+                  - Active parts per partition above a threshold
+                  - Rising replication absolute_delay or queue_size
+                  - Oldest unfinished mutation age
+                  - Number of dashboard page views
+                correct: [A, B, C]
+                explanation: Part pressure, replication lag and mutation backlog precede most incidents. Page views are a business metric.
+                difficulty: INTERMEDIATE
+              - prompt: Which backup practices are correct?
+                options:
+                  - BACKUP/RESTORE can target object storage
+                  - Restores should be tested into a scratch database
+                  - clickhouse-backup can schedule incremental backups
+                  - Replicas make backups unnecessary
+                correct: [A, B, C]
+                explanation: Object-storage backups, restore drills and scheduled tooling are expected. Replicas protect availability, not against logical corruption or accidental drops.
+                difficulty: ADVANCED
+
+          - title: Production playbook and anti-patterns
+            subtitle: Boring clusters, reviewed designs, tested failures
+            estimatedMinutes: 23
+            contentMd: |
+              ## The anti-pattern catalogue
+
+              | Anti-pattern | Why it hurts | Replace with |
+              | --- | --- | --- |
+              | One-row or one-event inserts | Part explosion, merge backlog | Batch 10k–100k rows, async inserts, Kafka |
+              | Real-time fact-to-fact JOINs | Shuffle, memory spikes, unpredictable latency | Pre-join, dictionaries, pre-aggregation |
+              | `ALTER UPDATE` / `ALTER DELETE` on hot tables | Full part rewrites, merge starvation | Append-only plus ReplacingMergeTree |
+              | Hourly `OPTIMIZE TABLE ... FINAL` | Constant rewrites | Rely on merges; optimize only for repairs |
+              | `SELECT *` on wide tables | Reads every column | Select only required columns |
+              | High-cardinality partition key | Millions of tiny partitions | Partition by month/day only for retention |
+              | `Nullable` everywhere | Null masks, fewer optimizations | Defaults or explicit flags |
+              | No quotas or settings profiles | One query starves the cluster | Per-workload quotas and limits |
+              | Unsharded single node in production | No failover, no capacity headroom | Replicated shards with Keeper |
+              | Keeper on the same disk as data | Replication stalls under IO pressure | Dedicated small Keeper nodes |
+
+              ## A design review checklist
+
+              1. What are the top five queries? Do the `ORDER BY` and partitions serve them?
+              2. What is the insert contract — batch size, rate, idempotency, schema?
+              3. How is "latest state" modelled without mutations?
+              4. What is the retention policy, and is it TTL or partition drops?
+              5. What happens when one replica dies, one shard dies, and Keeper loses a node?
+              6. Which dashboards would break if a fact-to-fact join were removed?
+              7. What are the quotas, memory limits and query timeouts per workload?
+              8. How are schema changes applied across the cluster?
+              9. What is backed up, and when was the last successful restore test?
+              10. Which metrics page someone at 3 a.m., and what does the runbook say?
+
+              ## Engineering practice
+
+              - Run integration tests against a real local cluster: two shards, two replicas each,
+                three Keeper nodes, brought up with containers.
+              - Load-test with representative data volume; a 10k-row demo hides every problem.
+              - Review schema changes like code: backwards compatible first, destructive later.
+              - Version seed and migration content; never mutate a published migration.
+              - Keep a quarterly failure drill: kill a replica, fill a disk, lose a Keeper node,
+                restore a backup.
+
+              ## What "advanced" looks like
+
+              Advanced is not knowing more settings. It is choosing a model where the expensive
+              operations never happen: inserts are batched, changes are appended, joins are prepared,
+              reads prune, failures are rehearsed and the cluster is measured by quiet weeks.
+            keyTakeaways:
+              - Most incidents come from a short list of anti-patterns, not exotic bugs.
+              - Review the query set, insert contract, mutation strategy and retention first.
+              - Test with a real multi-shard, multi-replica cluster and realistic volumes.
+              - Rehearse replica, disk, Keeper and restore failures on a schedule.
+              - Advanced practice is designing away expensive operations.
+            practice:
+              - prompt: Which of these are production anti-patterns in ClickHouse?
+                options:
+                  - Running SELECT * on wide event tables
+                  - Partitioning by a high-cardinality user identifier
+                  - Scheduling OPTIMIZE TABLE FINAL every hour
+                  - Batching inserts to 10k–100k rows
+                correct: [A, B, C]
+                explanation: Wide SELECT *, high-cardinality partitions and constant OPTIMIZE all create avoidable cost. Batching is the recommended practice.
+                difficulty: FOUNDATION
+              - prompt: Which practices make schema changes safe across a cluster?
+                options:
+                  - Apply DDL with ON CLUSTER or a Replicated database
+                  - Add backwards-compatible columns before changing readers
+                  - Treat migrations as versioned, repeatable artefacts
+                  - Drop columns that dashboards still use without coordination
+                correct: [A, B, C]
+                explanation: Cluster-wide, backwards-compatible, versioned changes are safe. Uncoordinated drops break consumers.
+                difficulty: INTERMEDIATE
+              - prompt: Which engineering practices are expected before a ClickHouse design reaches production?
+                options:
+                  - Integration tests on a multi-shard, multi-replica cluster
+                  - Load tests with realistic data volume
+                  - A runbook and scheduled failure drills
+                  - Manual, undocumented changes directly in production
+                correct: [A, B, C]
+                explanation: Cluster tests, realistic load tests and rehearsed operations are expected. Manual undocumented production changes are the opposite.
+                difficulty: ADVANCED
 
       - code: flink
         title: Apache Flink

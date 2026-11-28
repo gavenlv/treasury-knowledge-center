@@ -325,7 +325,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         Certification irrbb1 = byKey.get("IRRBB:1.0");
         Certification liquidity = byKey.get("LIQUIDITY:1.0");
         Certification stress = byKey.get("STRESS:1.0");
-        Certification clickhouse = byKey.get("CLICKHOUSE:1.0");
+        Certification clickhouse = byKey.get("CLICKHOUSE:2.0");
         Certification flink = byKey.get("FLINK:1.0");
         Certification kubernetes = byKey.get("KUBERNETES:1.0");
         Certification release12 = byKey.get("RELEASE:1.2");

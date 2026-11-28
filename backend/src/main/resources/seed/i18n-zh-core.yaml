@@ -71,25 +71,35 @@ modules:
       - 把宏观情景通过卫星模型传导到损益
       - 将结果用于资本与业务规划
   - code: clickhouse
-    titleZh: ClickHouse 分析实践
-    summaryZh: MergeTree 如何真正存储数据、保持低延迟的查询模式，以及如何复制、摄入并运维集群。
+    titleZh: ClickHouse 分析实践（高级）
+    summaryZh: 从 parts 与稀疏索引到多副本集群、全量 DDL、摄入契约、查询调优、投影、无 mutation 建模、RBAC 与 TLS——完整生产技能。
     descriptionZh: >-
-      ClickHouse 是我们的分析主力。本模块先建立 parts、主键与合并的正确心智模型，
-      再落到查询性能、复制与分片、流式摄入契约和第二天运维手册。
+      十二课高级课程，按资深数据工程师实际运行 ClickHouse 的方式组织：正确的存储模型、
+      有意的 schema 与 DDL、能承受故障的复制分片、不压垮合并的摄入、读得更少的查询模式，
+      以及围绕安全、TLS、留存、成本与事件的运维纪律。每课配有即时练习，先学后练，再进入认证考试。
     outcomesZh:
-      - 解释 parts、分区、排序键与稀疏主索引
-      - 选择能支撑真实查询模式的 ORDER BY
-      - 用 EXPLAIN 与系统表诊断慢查询
-      - 判断何时值得使用投影或物化视图
-      - 设计匹配可用性与扩展目标的复制与分片
-      - 在不制造意外的前提下运维 TTL、内存、配额与备份
+      - 清晰解释 parts、granule、mark 与稀疏主索引
+      - 选择匹配真实查询模式的引擎、类型、编解码器与键
+      - 掌握完整 DDL，包括分区、跳数索引、投影与 TTL
+      - 用 ClickHouse Keeper 设计多副本集群、quorum 插入与安全故障切换
+      - 有策略地分片，并用 GLOBAL 子查询保证跨分片 join 正确
+      - 构建幂等摄入：批量、异步插入、Kafka 与去重令牌
+      - 用 EXPLAIN、query_log 与 ProfileEvents 诊断查询成本
+      - 用物化视图与 AggregateFunction 状态做预聚合
+      - 用 ReplacingMergeTree 的追加式建模避免昂贵 mutation
+      - 用 RBAC、配额、行策略与全链路 TLS 加固集群
+      - 备份、升级并告警，让集群保持"无聊"
+      - 识别并消除导致大多数事故的生产反模式
     videos:
       - index: 0
-        titleZh: "一次讲透 ClickHouse 内部机制"
-        summaryZh: Parts、合并与稀疏索引——为什么 ClickHouse 读取的数据如此之少。
+        titleZh: "端到端理解 ClickHouse 架构"
+        summaryZh: Parts、granule、合并与索引——其他一切所依赖的心智模型。
       - index: 1
-        titleZh: "规模化运维 ClickHouse"
-        summaryZh: 复制、分片、part 卫生与真正重要的运维参数。
+        titleZh: "运行多副本 ClickHouse 集群"
+        summaryZh: Keeper、quorum 插入、副本恢复、分片，以及验证其有效的故障演练。
+      - index: 2
+        titleZh: "ClickHouse 安全与 TLS 实战"
+        summaryZh: RBAC、配额、行策略、证书，以及从笔记本和服务发起的安全连接。
   - code: flink
     titleZh: Apache Flink
     summaryZh: 正确实现有状态流处理——检查点、事件时间与让管道可信的失败语义。
@@ -160,24 +170,52 @@ lessons:
     subtitleZh: 卫星模型、损益与资产负债表
   - moduleCode: clickhouse
     sortOrder: 1
-    titleZh: MergeTree 心智模型
-    subtitleZh: 不可变 parts 与后台合并
+    titleZh: MergeTree 家族与物理存储
+    subtitleZh: parts、granule、mark 与合并
   - moduleCode: clickhouse
     sortOrder: 2
-    titleZh: 查询性能实战手册
-    subtitleZh: 少读、少合并、少意外
+    titleZh: Schema 设计、数据类型与编解码器
+    subtitleZh: 只为真正需要的字节付费
   - moduleCode: clickhouse
     sortOrder: 3
-    titleZh: 复制、分片与一致性
-    subtitleZh: 水平扩展，但别自欺
+    titleZh: 完整 DDL 面面观
+    subtitleZh: 表、分区、索引、投影与 TTL
   - moduleCode: clickhouse
     sortOrder: 4
-    titleZh: 规模化摄入与物化视图
-    subtitleZh: 批量、去重与预聚合
+    titleZh: 复制与多副本集群
+    subtitleZh: Keeper、quorum 与诚实的故障切换
   - moduleCode: clickhouse
     sortOrder: 5
-    titleZh: 运维、留存与成本控制
-    subtitleZh: 让集群保持"无聊"
+    titleZh: 分片、Distributed 表与 join
+    subtitleZh: 扩展容量而不破坏正确性
+  - moduleCode: clickhouse
+    sortOrder: 6
+    titleZh: 摄入工程
+    subtitleZh: 批量、缓冲、去重与安全回填
+  - moduleCode: clickhouse
+    sortOrder: 7
+    titleZh: 查询性能与减少读取
+    subtitleZh: EXPLAIN、PREWHERE、索引与投影
+  - moduleCode: clickhouse
+    sortOrder: 8
+    titleZh: 物化视图与预聚合
+    subtitleZh: 写入时付一次，读取时一直便宜
+  - moduleCode: clickhouse
+    sortOrder: 9
+    titleZh: Mutation、删除与追加式建模
+    subtitleZh: 不重写世界地变更数据
+  - moduleCode: clickhouse
+    sortOrder: 10
+    titleZh: 安全、RBAC 与全链路 TLS
+    subtitleZh: 用户、角色、配额与安全连接
+  - moduleCode: clickhouse
+    sortOrder: 11
+    titleZh: 可观测性、备份与运维
+    subtitleZh: 系统表、告警与恢复演练
+  - moduleCode: clickhouse
+    sortOrder: 12
+    titleZh: 生产手册与反模式
+    subtitleZh: 无聊的集群、评审过的设计、演练过的故障
   - moduleCode: flink
     sortOrder: 1
     titleZh: "状态、检查点与精确一次"

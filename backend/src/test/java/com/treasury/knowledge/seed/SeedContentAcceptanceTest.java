@@ -35,17 +35,17 @@ class SeedContentAcceptanceTest {
     @Test
     void irrbbAndClickHouseHaveFullBanksAndSampledExams() {
         Certification irrbb = certifications.findByCodeAndVersion("IRRBB", "2.0").orElseThrow();
-        Certification clickhouse = certifications.findByCodeAndVersion("CLICKHOUSE", "1.0").orElseThrow();
+        Certification clickhouse = certifications.findByCodeAndVersion("CLICKHOUSE", "2.0").orElseThrow();
 
         assertThat(irrbb.getQuestionCount()).isEqualTo(10);
-        assertThat(clickhouse.getQuestionCount()).isEqualTo(10);
+        assertThat(clickhouse.getQuestionCount()).isEqualTo(20);
         assertThat(questions.findByCertificationIdOrderBySortOrderAsc(irrbb.getId())).hasSize(15);
-        assertThat(questions.findByCertificationIdOrderBySortOrderAsc(clickhouse.getId())).hasSize(15);
+        assertThat(questions.findByCertificationIdOrderBySortOrderAsc(clickhouse.getId())).hasSize(60);
     }
 
     @Test
     void examQuestionsLinkBackToLessonsAndCarryChineseTranslations() {
-        for (String[] key : List.of(new String[]{"IRRBB", "2.0"}, new String[]{"CLICKHOUSE", "1.0"})) {
+        for (String[] key : List.of(new String[]{"IRRBB", "2.0"}, new String[]{"CLICKHOUSE", "2.0"})) {
             Certification certification = certifications.findByCodeAndVersion(key[0], key[1]).orElseThrow();
             List<Question> bank = questions.findByCertificationIdOrderBySortOrderAsc(certification.getId());
 
