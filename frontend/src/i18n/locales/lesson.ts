@@ -1,4 +1,4 @@
-import type { Dictionary } from '../shell'
+import type { Dictionary } from './shell'
 
 /** Lesson reader and practice loop. */
 export const lesson: Dictionary = {
@@ -42,6 +42,8 @@ export const lesson: Dictionary = {
     '每题均为多选，按全对全错评分；所有题目答对后才能完成本课时。',
   'English original': 'English original',
   'Bilingual view': '中英对照',
+  'Show bilingual': '显示中英对照',
+  'Hide bilingual': '隐藏中英对照',
   'Lesson not available': '课时不可用',
   'It may have been moved or retired.': '它可能已被移动或下线。',
   'Back to learning': '返回学习',

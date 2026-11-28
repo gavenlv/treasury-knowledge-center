@@ -6,9 +6,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Selects and orders the questions presented for an exam attempt.
+ * Chooses the questions for one attempt out of the certification question bank.
  */
 public interface ExamQuestionSelector {
 
-    List<Question> select(List<Question> questions, UUID attemptId);
+    List<Question> select(List<Question> bank, UUID attemptId, int count);
 }

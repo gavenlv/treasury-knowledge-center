@@ -225,7 +225,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         for (SeedModels.QuestionSeed questionSeed : seed.practice()) {
             questionOrder++;
             final int order = questionOrder;
-            Question built = toQuestion(questionSeed, QuestionScope.PRACTICE, lesson.getId(), null, questionOrder);
+            Question built = toQuestion(questionSeed, QuestionScope.PRACTICE, lesson.getId(), null, questionOrder, null);
             Question existing = existingPractice.stream()
                     .filter(item -> item.getSortOrder() == order)
                     .findFirst()
@@ -258,16 +258,20 @@ public class DemoDataSeeder implements ApplicationRunner {
                 : LocalDate.parse(seed.effectiveFrom());
         LocalDate retiredAt = seed.retiredAt() == null ? null : LocalDate.parse(seed.retiredAt());
         int sortOrder = seed.sortOrder() == null ? fallbackOrder : seed.sortOrder();
+        int bankSize = seed.questions().size();
+        int questionCount = bankSize == 0
+                ? 0
+                : Math.min(Math.max(1, value(seed.questionCount(), bankSize)), bankSize);
         Certification certification = certifications.findByCodeAndVersion(seed.code(), seed.version())
                 .orElseGet(() -> new Certification(UUID.randomUUID(), seed.code(), seed.version(), seed.title(),
-                        seed.description(), module.getId(), value(seed.passScore(), 80), seed.questions().size(),
+                        seed.description(), module.getId(), value(seed.passScore(), 80), questionCount,
                         value(seed.durationMinutes(), 20), value(seed.validMonths(), 12), status, effectiveFrom,
                         retiredAt, sortOrder));
         certification.setTitle(seed.title());
         certification.setDescription(seed.description());
         certification.setModuleId(module.getId());
         certification.setPassScore(value(seed.passScore(), 80));
-        certification.setQuestionCount(seed.questions().size());
+        certification.setQuestionCount(questionCount);
         certification.setDurationMinutes(value(seed.durationMinutes(), 20));
         certification.setValidMonths(value(seed.validMonths(), 12));
         certification.setLifecycleStatus(status);
@@ -276,12 +280,15 @@ public class DemoDataSeeder implements ApplicationRunner {
         certification.setSortOrder(sortOrder);
         certifications.save(certification);
 
+        List<Lesson> moduleLessons = lessons.findByModuleIdOrderBySortOrderAsc(module.getId());
         List<Question> existingExam = questions.findByCertificationIdOrderBySortOrderAsc(certification.getId());
         int questionOrder = 0;
         for (SeedModels.QuestionSeed questionSeed : seed.questions()) {
             questionOrder++;
             final int order = questionOrder;
-            Question built = toQuestion(questionSeed, QuestionScope.EXAM, null, certification.getId(), questionOrder);
+            UUID sourceLessonId = resolveLessonId(moduleLessons, questionSeed.lessonOrder());
+            Question built = toQuestion(questionSeed, QuestionScope.EXAM, null, certification.getId(), questionOrder,
+                    sourceLessonId);
             Question existing = existingExam.stream()
                     .filter(item -> item.getSortOrder() == order)
                     .findFirst()
@@ -295,6 +302,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 existing.setExplanation(built.getExplanation());
                 existing.setDifficulty(built.getDifficulty());
                 existing.setSortOrder(questionOrder);
+                existing.setSourceLessonId(sourceLessonId);
                 questions.save(existing);
             }
         }
@@ -437,7 +445,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private Question toQuestion(SeedModels.QuestionSeed seed, QuestionScope scope, UUID lessonId,
-                                UUID certificationId, int sortOrder) {
+                                UUID certificationId, int sortOrder, UUID sourceLessonId) {
         List<AnswerOption> options = new ArrayList<>();
         List<String> seedOptions = seed.options() == null ? List.of() : seed.options();
         for (int i = 0; i < seedOptions.size(); i++) {
@@ -446,8 +454,21 @@ public class DemoDataSeeder implements ApplicationRunner {
         Difficulty difficulty = seed.difficulty() == null
                 ? Difficulty.FOUNDATION
                 : Difficulty.valueOf(seed.difficulty());
-        return new Question(UUID.randomUUID(), scope, lessonId, certificationId, seed.prompt(), options,
+        Question question = new Question(UUID.randomUUID(), scope, lessonId, certificationId, seed.prompt(), options,
                 seed.correct() == null ? List.of() : seed.correct(), seed.explanation(), difficulty, sortOrder);
+        question.setSourceLessonId(sourceLessonId);
+        return question;
+    }
+
+    private static UUID resolveLessonId(List<Lesson> moduleLessons, Integer lessonOrder) {
+        if (lessonOrder == null) {
+            return null;
+        }
+        return moduleLessons.stream()
+                .filter(lesson -> lesson.getSortOrder() == lessonOrder)
+                .map(Lesson::getId)
+                .findFirst()
+                .orElse(null);
     }
 
     private SeedModels.ContentFile read(String resourcePath) {

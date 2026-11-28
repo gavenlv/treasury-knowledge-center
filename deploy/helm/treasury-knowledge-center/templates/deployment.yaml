@@ -1,0 +1,133 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tkc.fullname" . }}
+  labels:
+    {{- include "tkc.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "tkc.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tkc.selectorLabels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "tkc.serviceAccountName" . }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 18080
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: postgres
+            - name: DB_URL
+              {{- if .Values.cloudsql.enabled }}
+              value: "jdbc:postgresql://127.0.0.1:{{ .Values.cloudsql.port }}/{{ .Values.database.name }}"
+              {{- else }}
+              value: {{ required "database.url is required when cloudsql.enabled=false" .Values.database.url | quote }}
+              {{- end }}
+            - name: DB_USERNAME
+              value: {{ .Values.database.username | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "tkc.secretName" . }}
+                  key: {{ .Values.database.passwordKey }}
+            - name: APP_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "tkc.secretName" . }}
+                  key: {{ .Values.app.jwtSecretKey }}
+            - name: APP_SEED_ENABLED
+              value: {{ .Values.app.seedEnabled | quote }}
+            - name: APP_STORAGE_BACKEND
+              value: {{ .Values.app.storageBackend | quote }}
+            - name: APP_STORAGE_BUCKET
+              value: {{ .Values.app.storageBucket | quote }}
+            - name: SERVER_FORWARD_HEADERS_STRATEGY
+              value: framework
+            - name: JAVA_TOOL_OPTIONS
+              value: {{ .Values.app.javaToolOptions | quote }}
+            {{- if .Values.app.allowedOrigins }}
+            - name: APP_ALLOWED_ORIGINS
+              value: {{ join "," .Values.app.allowedOrigins | quote }}
+            {{- end }}
+          {{- if and .Values.secretManager.enabled (not .Values.secretManager.existingSecret) }}
+          volumeMounts:
+            - name: secrets-store
+              mountPath: /mnt/secrets-store
+              readOnly: true
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            failureThreshold: {{ .Values.probes.startupFailureThreshold }}
+            periodSeconds: {{ .Values.probes.startupPeriodSeconds }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 15
+            failureThreshold: 3
+        {{- if .Values.cloudsql.enabled }}
+        - name: cloud-sql-proxy
+          image: {{ .Values.cloudsql.image }}
+          args:
+            - "--structured-logs"
+            - "--port={{ .Values.cloudsql.port }}"
+            - {{ required "cloudsql.instanceConnectionName is required" .Values.cloudsql.instanceConnectionName | quote }}
+          ports:
+            - name: postgres
+              containerPort: {{ .Values.cloudsql.port }}
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.cloudsql.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+        {{- end }}
+      volumes:
+        {{- if and .Values.secretManager.enabled (not .Values.secretManager.existingSecret) }}
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "tkc.fullname" . }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

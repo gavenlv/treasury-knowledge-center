@@ -52,14 +52,16 @@ public class ExamService {
     private final TrackRepository tracks;
     private final BadgeStatusService badgeStatusService;
     private final GradingPolicy gradingPolicy;
-    private final ExamQuestionSelector questionSelector;
+    private final ExamPaperFactory paperFactory;
+    private final ExamAttemptQuestionRepository attemptQuestions;
     private final AttemptEvidenceRecorder evidenceRecorder;
 
     public ExamService(CertificationRepository certifications, QuestionRepository questions, LessonRepository lessons,
                        LessonProgressRepository progressRepository, ExamAttemptRepository attempts,
                        ExamAnswerRepository answers, BadgeRepository badges, ModuleRepository modules,
                        TrackRepository tracks, BadgeStatusService badgeStatusService, GradingPolicy gradingPolicy,
-                       ExamQuestionSelector questionSelector, AttemptEvidenceRecorder evidenceRecorder) {
+                       ExamPaperFactory paperFactory, ExamAttemptQuestionRepository attemptQuestions,
+                       AttemptEvidenceRecorder evidenceRecorder) {
         this.certifications = certifications;
         this.questions = questions;
         this.lessons = lessons;
@@ -71,7 +73,8 @@ public class ExamService {
         this.tracks = tracks;
         this.badgeStatusService = badgeStatusService;
         this.gradingPolicy = gradingPolicy;
-        this.questionSelector = questionSelector;
+        this.paperFactory = paperFactory;
+        this.attemptQuestions = attemptQuestions;
         this.evidenceRecorder = evidenceRecorder;
     }
 
@@ -156,14 +159,16 @@ public class ExamService {
             attempts.save(existing);
         }
 
-        List<Question> examQuestions = questions.findByCertificationIdOrderBySortOrderAsc(certificationId);
-        if (examQuestions.isEmpty()) {
+        List<Question> bank = questions.findByCertificationIdOrderBySortOrderAsc(certificationId);
+        if (bank.isEmpty()) {
             throw ApiException.conflict("exam_not_ready", "Exam questions are not published yet.");
         }
+        int questionCount = Math.min(Math.max(1, certification.getQuestionCount()), bank.size());
         ExamAttempt attempt = new ExamAttempt(UUID.randomUUID(), userId, certificationId, certification.getCode(),
-                certification.getVersion(), examQuestions.size(), now,
+                certification.getVersion(), questionCount, now,
                 now.plus(certification.getDurationMinutes(), ChronoUnit.MINUTES));
         attempts.save(attempt);
+        persistPaper(attempt.getId(), paperFactory.create(bank, attempt.getId(), questionCount));
         return toStartResponse(attempt, certification);
     }
 
@@ -173,13 +178,21 @@ public class ExamService {
         requireOpenAttempt(attempt);
         Certification certification = certifications.findById(attempt.getCertificationId())
                 .orElseThrow(() -> ApiException.notFound("Certification not found."));
-        List<Question> examQuestions = questionSelector.select(
-                questions.findByCertificationIdOrderBySortOrderAsc(attempt.getCertificationId()), attempt.getId());
+        ExamPaper paper = loadPaper(attempt,
+                questions.findByCertificationIdOrderBySortOrderAsc(attempt.getCertificationId()));
+        Map<UUID, Lesson> lessonMap = lessonsFor(paper);
+        Map<UUID, LearningModule> moduleMap = modules.findAll().stream()
+                .collect(Collectors.toMap(LearningModule::getId, module -> module));
         return new ExamDtos.AttemptRunner(attempt.getId(), certification.getTitle(), certification.getVersion(),
                 certification.getDurationMinutes(), certification.getPassScore(), attempt.getExpiresAt(),
-                examQuestions.stream()
-                        .map(question -> new ExamDtos.ExamQuestion(question.getId(), question.getPrompt(),
-                                optionDtos(question), question.getDifficulty().name(), question.getPromptZh()))
+                paper.questions().stream()
+                        .map(item -> {
+                            Question question = item.question();
+                            return new ExamDtos.ExamQuestion(question.getId(), question.getPrompt(),
+                                    optionDtos(question, item.optionOrder()), question.getDifficulty().name(),
+                                    question.getPromptZh(),
+                                    learningSource(question, certification.getModuleId(), lessonMap, moduleMap));
+                        })
                         .toList(), certification.getTitleZh());
     }
 
@@ -197,7 +210,8 @@ public class ExamService {
         }
         Certification certification = certifications.findById(attempt.getCertificationId())
                 .orElseThrow(() -> ApiException.notFound("Certification not found."));
-        List<Question> examQuestions = questions.findByCertificationIdOrderBySortOrderAsc(attempt.getCertificationId());
+        ExamPaper paper = loadPaper(attempt,
+                questions.findByCertificationIdOrderBySortOrderAsc(attempt.getCertificationId()));
 
         Map<UUID, List<String>> submitted = new HashMap<>();
         for (LearningDtos.AnswerInput answer : request.answers()) {
@@ -207,7 +221,8 @@ public class ExamService {
         answers.deleteByAttemptId(attempt.getId());
         List<ExamDtos.ExamQuestionResult> results = new ArrayList<>();
         int correctCount = 0;
-        for (Question question : examQuestions) {
+        for (ExamPaper.QuestionSelection item : paper.questions()) {
+            Question question = item.question();
             List<String> selected = submitted.getOrDefault(question.getId(), List.of());
             boolean correct = gradingPolicy.isCorrect(selected, question.getCorrectOptions());
             if (correct) {
@@ -215,12 +230,12 @@ public class ExamService {
             }
             answers.save(new ExamAnswer(UUID.randomUUID(), attempt.getId(), question.getId(), selected, correct));
             results.add(new ExamDtos.ExamQuestionResult(question.getId(), question.getPrompt(),
-                    optionDtos(question),
+                    optionDtos(question, item.optionOrder()),
                     selected, question.getCorrectOptions(), correct, question.getExplanation(),
                     question.getPromptZh(), question.getExplanationZh()));
         }
 
-        int score = gradingPolicy.scorePercent(correctCount, examQuestions.size());
+        int score = gradingPolicy.scorePercent(correctCount, paper.questions().size());
         boolean passed = score >= certification.getPassScore();
         attempt.submit(score, passed, now);
         attempts.save(attempt);
@@ -231,21 +246,26 @@ public class ExamService {
         }
 
         return new ExamDtos.AttemptResult(attempt.getId(), certification.getCode(), certification.getVersion(),
-                certification.getTitle(), score, correctCount, examQuestions.size(), passed,
+                certification.getTitle(), score, correctCount, paper.questions().size(), passed,
                 certification.getPassScore(), attempt.getSubmittedAt(), results, badge, certification.getTitleZh());
     }
+
+    @Transactional
+    public ExamDtos.AttemptResult result(UUID attemptId, UUID userId) {
         ExamAttempt attempt = ownedAttempt(attemptId, userId);
         if (attempt.getStatus() != AttemptStatus.SUBMITTED) {
             throw ApiException.conflict("attempt_open", "This attempt has not been submitted yet.");
         }
         Certification certification = certifications.findById(attempt.getCertificationId())
                 .orElseThrow(() -> ApiException.notFound("Certification not found."));
-        List<Question> examQuestions = questions.findByCertificationIdOrderBySortOrderAsc(attempt.getCertificationId());
+        ExamPaper paper = loadPaper(attempt,
+                questions.findByCertificationIdOrderBySortOrderAsc(attempt.getCertificationId()));
         Map<UUID, ExamAnswer> stored = answers.findByAttemptId(attempt.getId()).stream()
                 .collect(Collectors.toMap(ExamAnswer::getQuestionId, answer -> answer));
         List<ExamDtos.ExamQuestionResult> results = new ArrayList<>();
         int correctCount = 0;
-        for (Question question : examQuestions) {
+        for (ExamPaper.QuestionSelection item : paper.questions()) {
+            Question question = item.question();
             ExamAnswer answer = stored.get(question.getId());
             List<String> selected = answer == null ? List.of() : answer.getSelected();
             boolean correct = answer != null && answer.isCorrect();
@@ -253,7 +273,7 @@ public class ExamService {
                 correctCount++;
             }
             results.add(new ExamDtos.ExamQuestionResult(question.getId(), question.getPrompt(),
-                    optionDtos(question),
+                    optionDtos(question, item.optionOrder()),
                     selected, question.getCorrectOptions(), correct, question.getExplanation(),
                     question.getPromptZh(), question.getExplanationZh()));
         }
@@ -262,7 +282,7 @@ public class ExamService {
                 .orElse(null);
         return new ExamDtos.AttemptResult(attempt.getId(), certification.getCode(), certification.getVersion(),
                 certification.getTitle(), attempt.getScore() == null ? 0 : attempt.getScore(), correctCount,
-                examQuestions.size(), Boolean.TRUE.equals(attempt.getPassed()), certification.getPassScore(),
+                paper.questions().size(), Boolean.TRUE.equals(attempt.getPassed()), certification.getPassScore(),
                 attempt.getSubmittedAt(), results, badge, certification.getTitleZh());
     }
 
@@ -390,10 +410,29 @@ public class ExamService {
                 .orElseThrow(() -> ApiException.notFound("Exam attempt not found."));
     }
 
-    private static List<LearningDtos.Option> optionDtos(Question question) {
-        return question.getOptions().stream()
-                .map(option -> new LearningDtos.Option(option.id(), option.text(), textZh(question, option)))
-                .toList();
+    private static List<LearningDtos.Option> optionDtos(Question question, List<String> optionOrder) {
+        Map<String, com.treasury.knowledge.catalog.AnswerOption> byId = new HashMap<>();
+        for (com.treasury.knowledge.catalog.AnswerOption option : question.getOptions()) {
+            byId.put(option.id(), option);
+        }
+        List<String> order = optionOrder == null || optionOrder.isEmpty()
+                ? question.getOptions().stream().map(com.treasury.knowledge.catalog.AnswerOption::id).toList()
+                : optionOrder;
+        List<LearningDtos.Option> ordered = new ArrayList<>();
+        List<String> included = new ArrayList<>();
+        for (String id : order) {
+            com.treasury.knowledge.catalog.AnswerOption option = byId.get(id);
+            if (option != null && !included.contains(id)) {
+                included.add(id);
+                ordered.add(new LearningDtos.Option(option.id(), option.text(), textZh(question, option)));
+            }
+        }
+        for (com.treasury.knowledge.catalog.AnswerOption option : question.getOptions()) {
+            if (!included.contains(option.id())) {
+                ordered.add(new LearningDtos.Option(option.id(), option.text(), textZh(question, option)));
+            }
+        }
+        return ordered;
     }
 
     private static String textZh(Question question, com.treasury.knowledge.catalog.AnswerOption option) {
@@ -405,6 +444,66 @@ public class ExamService {
                 .map(com.treasury.knowledge.catalog.AnswerOption::text)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private void persistPaper(UUID attemptId, ExamPaper paper) {
+        List<ExamAttemptQuestion> rows = new ArrayList<>();
+        int position = 0;
+        for (ExamPaper.QuestionSelection item : paper.questions()) {
+            rows.add(new ExamAttemptQuestion(UUID.randomUUID(), attemptId, item.question().getId(), ++position,
+                    item.optionOrder()));
+        }
+        attemptQuestions.saveAll(rows);
+    }
+
+    private ExamPaper loadPaper(ExamAttempt attempt, List<Question> bank) {
+        List<ExamAttemptQuestion> rows = attemptQuestions.findByAttemptIdOrderByPositionAsc(attempt.getId());
+        if (rows.isEmpty()) {
+            int count = Math.min(Math.max(1, attempt.getQuestionCount()), bank.size());
+            ExamPaper paper = paperFactory.create(bank, attempt.getId(), count);
+            persistPaper(attempt.getId(), paper);
+            return paper;
+        }
+        Map<UUID, Question> byId = questions.findAllById(
+                        rows.stream().map(ExamAttemptQuestion::getQuestionId).toList())
+                .stream()
+                .collect(Collectors.toMap(Question::getId, question -> question));
+        List<ExamPaper.QuestionSelection> selections = new ArrayList<>();
+        for (ExamAttemptQuestion row : rows) {
+            Question question = byId.get(row.getQuestionId());
+            if (question != null) {
+                selections.add(new ExamPaper.QuestionSelection(question, row.getOptionOrder()));
+            }
+        }
+        return new ExamPaper(selections);
+    }
+
+    private Map<UUID, Lesson> lessonsFor(ExamPaper paper) {
+        List<UUID> ids = paper.questions().stream()
+                .map(item -> item.question().getSourceLessonId())
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return lessons.findAllById(ids).stream()
+                .collect(Collectors.toMap(Lesson::getId, lesson -> lesson));
+    }
+
+    private static ExamDtos.LearningSource learningSource(Question question, UUID fallbackModuleId,
+                                                          Map<UUID, Lesson> lessonMap,
+                                                          Map<UUID, LearningModule> moduleMap) {
+        Lesson lesson = question.getSourceLessonId() == null ? null : lessonMap.get(question.getSourceLessonId());
+        UUID moduleId = lesson == null ? fallbackModuleId : lesson.getModuleId();
+        LearningModule module = moduleId == null ? null : moduleMap.get(moduleId);
+        return new ExamDtos.LearningSource(
+                lesson == null ? null : lesson.getId(),
+                lesson == null ? null : lesson.getTitle(),
+                lesson == null ? null : lesson.getTitleZh(),
+                module == null ? null : module.getId(),
+                module == null ? null : module.getTitle(),
+                module == null ? null : module.getTitleZh());
     }
 
     private void requireOpenAttempt(ExamAttempt attempt) {

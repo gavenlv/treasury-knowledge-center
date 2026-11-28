@@ -10,6 +10,7 @@ import {
   Circle,
   Clock,
   ExternalLink,
+  Languages,
   Play,
   RotateCcw,
   Sparkles,
@@ -38,6 +39,18 @@ export function LessonPage() {
   const [selected, setSelected] = useState<Record<string, string[]>>({})
   const [feedback, setFeedback] = useState<PracticeCheckResponse | null>(null)
   const [completedLocally, setCompletedLocally] = useState(false)
+  const [showBilingual, setShowBilingual] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return window.localStorage.getItem('tkc.lesson.bilingual') === 'true'
+  })
+
+  const toggleBilingual = () => {
+    setShowBilingual((value) => {
+      const next = !value
+      window.localStorage.setItem('tkc.lesson.bilingual', String(next))
+      return next
+    })
+  }
 
   const completeMutation = useMutation({
     mutationFn: () => api.lessons.complete(lessonId),
@@ -98,6 +111,7 @@ export function LessonPage() {
     data.practiceQuestions.length > 0 &&
     data.practiceQuestions.every((question) => (selected[question.id]?.length ?? 0) > 0)
   const module = moduleQuery.data
+  const bilingual = Boolean(data.contentMdZh) && (lang === 'zh' || showBilingual)
 
   const toggleOption = (questionId: string, optionId: string) => {
     setFeedback(null)
@@ -150,12 +164,25 @@ export function LessonPage() {
                   <Check className="size-3" /> {t('Completed')}
                 </span>
               )}
+              {lang === 'en' && data.contentMdZh && (
+                <button
+                  type="button"
+                  onClick={toggleBilingual}
+                  aria-pressed={showBilingual}
+                  className={cn('chip cursor-pointer', showBilingual && 'chip-mint')}
+                >
+                  <Languages className="size-3" />
+                  {showBilingual ? t('Hide bilingual') : t('Show bilingual')}
+                </button>
+              )}
             </div>
             <h1 className="mt-4 text-3xl font-semibold leading-tight tracking-tight sm:text-[2.35rem]">
               {pick(data.title, data.titleZh)}
             </h1>
-            {lang === 'zh' && data.titleZh && (
-              <p className="mt-1 text-[0.95rem] font-medium text-muted">{data.title}</p>
+            {bilingual && data.titleZh && (
+              <p className="mt-1 text-[0.95rem] font-medium text-muted">
+                {lang === 'zh' ? data.title : data.titleZh}
+              </p>
             )}
             {pick(data.subtitle, data.subtitleZh) && (
               <p className="mt-2 text-[1.02rem] text-muted">{pick(data.subtitle, data.subtitleZh)}</p>
@@ -198,7 +225,7 @@ export function LessonPage() {
           )}
 
           <div className="mt-7 space-y-9">
-            {lang === 'zh' && data.contentMdZh && (
+            {bilingual && data.contentMdZh && (
               <section>
                 <div className="mb-3 inline-flex items-center rounded-full bg-brand-soft px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-[0.14em] text-brand">
                   {t('Bilingual view')}
@@ -206,8 +233,8 @@ export function LessonPage() {
                 <Markdown content={data.contentMdZh} />
               </section>
             )}
-            <section className={lang === 'zh' && data.contentMdZh ? 'border-t border-line pt-7' : undefined}>
-              {lang === 'zh' && data.contentMdZh && (
+            <section className={bilingual ? 'border-t border-line pt-7' : undefined}>
+              {bilingual && (
                 <div className="mb-3 text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted">
                   {t('English original')}
                 </div>
@@ -216,7 +243,7 @@ export function LessonPage() {
             </section>
           </div>
 
-          {(lang === 'zh' && data.keyTakeawaysZh?.length ? data.keyTakeawaysZh : data.keyTakeaways).length > 0 && (
+          {(data.keyTakeaways.length > 0 || (bilingual && data.keyTakeawaysZh?.length)) && (
             <section
               className="mt-8 rounded-[1.2rem] border p-5"
               style={{ background: accent.soft, borderColor: `${accent.main}2e` }}
@@ -224,14 +251,41 @@ export function LessonPage() {
               <div className="flex items-center gap-2 text-[0.65rem] font-bold uppercase tracking-[0.16em]" style={{ color: accent.ink }}>
                 <Sparkles className="size-3.5" /> {t('Key takeaways')}
               </div>
-              <ul className="mt-3 space-y-2.5">
-                {(lang === 'zh' && data.keyTakeawaysZh?.length ? data.keyTakeawaysZh : data.keyTakeaways).map((takeaway) => (
-                  <li key={takeaway} className="flex gap-2.5 text-[0.86rem] leading-relaxed text-ink/80">
-                    <Check className="mt-0.5 size-3.5 shrink-0" style={{ color: accent.main }} strokeWidth={2.5} />
-                    {takeaway}
-                  </li>
-                ))}
-              </ul>
+              {bilingual && data.keyTakeawaysZh?.length ? (
+                <div className="mt-3 grid gap-4 md:grid-cols-2">
+                  <div>
+                    <div className="mb-2 text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted">English</div>
+                    <ul className="space-y-2.5">
+                      {data.keyTakeaways.map((takeaway) => (
+                        <li key={takeaway} className="flex gap-2.5 text-[0.86rem] leading-relaxed text-ink/80">
+                          <Check className="mt-0.5 size-3.5 shrink-0" style={{ color: accent.main }} strokeWidth={2.5} />
+                          {takeaway}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <div className="mb-2 text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted">中文</div>
+                    <ul className="space-y-2.5">
+                      {data.keyTakeawaysZh.map((takeaway) => (
+                        <li key={takeaway} className="flex gap-2.5 text-[0.86rem] leading-relaxed text-ink/80">
+                          <Check className="mt-0.5 size-3.5 shrink-0" style={{ color: accent.main }} strokeWidth={2.5} />
+                          {takeaway}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              ) : (
+                <ul className="mt-3 space-y-2.5">
+                  {(lang === 'zh' && data.keyTakeawaysZh?.length ? data.keyTakeawaysZh : data.keyTakeaways).map((takeaway) => (
+                    <li key={takeaway} className="flex gap-2.5 text-[0.86rem] leading-relaxed text-ink/80">
+                      <Check className="mt-0.5 size-3.5 shrink-0" style={{ color: accent.main }} strokeWidth={2.5} />
+                      {takeaway}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 

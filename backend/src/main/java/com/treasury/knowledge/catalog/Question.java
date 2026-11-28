@@ -28,6 +28,9 @@ public class Question {
     @Column(name = "certification_id")
     private UUID certificationId;
 
+    @Column(name = "source_lesson_id")
+    private UUID sourceLessonId;
+
     @Column(nullable = false)
     private String prompt;
 
@@ -90,6 +93,14 @@ public class Question {
 
     public UUID getCertificationId() {
         return certificationId;
+    }
+
+    public UUID getSourceLessonId() {
+        return sourceLessonId;
+    }
+
+    public void setSourceLessonId(UUID sourceLessonId) {
+        this.sourceLessonId = sourceLessonId;
     }
 
     public String getPrompt() {

@@ -1,0 +1,108 @@
+# Default values for treasury-knowledge-center on GKE.
+# Required before install: image.repository, cloudsql.instanceConnectionName,
+# app.storageBucket and the two Secret Manager resource names (or set
+# secretManager.enabled=false for a non-GCP demo cluster).
+
+replicaCount: 2
+
+image:
+  repository: europe-west1-docker.pkg.dev/your-project/treasury/knowledge-center
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ""
+  # Workload Identity binding: the GSA needs roles/cloudsql.client,
+  # roles/secretmanager.secretAccessor and roles/storage.objectAdmin.
+  annotations: {}
+  #  iam.gke.io/gcp-service-account: tkc@your-project.iam.gserviceaccount.com
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: gce
+  host: tkc.example.com
+  path: /
+  tlsSecret: ""
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 65
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# Cloud SQL Auth Proxy sidecar. The application connects to 127.0.0.1:5432.
+cloudsql:
+  enabled: true
+  instanceConnectionName: "your-project:europe-west1:treasury-tkc"
+  port: 5432
+  image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+database:
+  name: tkc
+  username: tkc
+  # Only used when secretManager.enabled=false; otherwise the password comes
+  # from Secret Manager.
+  password: "change-me"
+  passwordKey: db-password
+  # Only used when cloudsql.enabled=false, e.g. an external managed PostgreSQL.
+  url: ""
+
+app:
+  # Only used when secretManager.enabled=false.
+  jwtSecret: "change-me-dev-only-secret-0123456789abcdef"
+  jwtSecretKey: jwt-secret
+  seedEnabled: false
+  storageBackend: gcs
+  storageBucket: "your-project-tkc-content"
+  allowedOrigins: []
+  javaToolOptions: "-XX:MaxRAMPercentage=75"
+
+secretManager:
+  enabled: true
+  # Use a pre-created Kubernetes Secret instead of the Secret Manager CSI driver.
+  existingSecret: ""
+  # GKE Secret Manager add-on resources. Full resource names are required.
+  secrets:
+    dbPassword: "projects/your-project/secrets/tkc-db-password/versions/latest"
+    jwtSecret: "projects/your-project/secrets/tkc-jwt-secret/versions/latest"
+
+probes:
+  startupFailureThreshold: 40
+  startupPeriodSeconds: 5
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

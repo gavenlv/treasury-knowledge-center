@@ -244,12 +244,22 @@ export interface StartAttemptResponse {
   durationMinutes: number
 }
 
+export interface LearningSource {
+  lessonId?: string | null
+  lessonTitle?: string | null
+  lessonTitleZh?: string | null
+  moduleId?: string | null
+  moduleTitle?: string | null
+  moduleTitleZh?: string | null
+}
+
 export interface ExamQuestion {
   id: string
   prompt: string
   options: AnswerOption[]
   difficulty: string
   promptZh?: string | null
+  source?: LearningSource | null
 }
 
 export interface AttemptRunner {

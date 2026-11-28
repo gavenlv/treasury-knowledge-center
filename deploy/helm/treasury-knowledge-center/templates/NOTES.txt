@@ -1,0 +1,25 @@
+Treasury Knowledge Center is deploying to GKE.
+
+Before installing, configure:
+  1. image.repository and image.tag (Artifact Registry)
+  2. cloudsql.instanceConnectionName (project:region:instance)
+  3. app.storageBucket (GCS bucket)
+  4. secretManager.secrets.dbPassword and secretManager.secrets.jwtSecret
+     (full Secret Manager resource names), or set
+     secretManager.enabled=false for a non-GCP cluster.
+
+Workload Identity:
+  Bind the Kubernetes service account to a Google service account that has:
+    roles/cloudsql.client
+    roles/secretmanager.secretAccessor
+    roles/storage.objectAdmin (on the content bucket)
+  Example:
+    gcloud iam service-accounts add-iam-policy-binding tkc@PROJECT.iam.gserviceaccount.com \
+      --role roles/iam.workloadIdentityUser \
+      --member "serviceAccount:PROJECT.svc.id.goog[NAMESPACE/{{ include "tkc.serviceAccountName" . }}]"
+
+Database migrations run automatically through Flyway on pod start.
+
+Check the rollout:
+  kubectl -n NAMESPACE rollout status deploy/{{ include "tkc.fullname" . }}
+  kubectl -n NAMESPACE get pods -l app.kubernetes.io/instance={{ .Release.Name }}

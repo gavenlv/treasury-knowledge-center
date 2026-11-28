@@ -1,6 +1,7 @@
 server:
   port: 18080
   shutdown: graceful
+  forward-headers-strategy: framework
   error:
     include-message: never
 
@@ -51,6 +52,10 @@ app:
     - http://localhost:5173
     - http://localhost:4173
   seed-enabled: ${APP_SEED_ENABLED:true}
+  storage:
+    backend: ${APP_STORAGE_BACKEND:local}
+    local-root: ${APP_STORAGE_LOCAL_ROOT:./data/storage}
+    bucket: ${APP_STORAGE_BUCKET:}
 
 ---
 spring:
@@ -62,6 +67,10 @@ spring:
     username: ${DB_USERNAME:tkc}
     password: ${DB_PASSWORD:tkc}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 10000
 
 ---
 spring:

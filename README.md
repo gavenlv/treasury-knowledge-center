@@ -9,7 +9,9 @@
 - **学习路径**：3 条 track / 14 个模块 / 23 个课时，支持顺序学习与进度追踪。
 - **交互式学习**：每个知识点配练习题，多选即时判分并给出正确选项与解析；练习全部答对才能完成课时。
 - **视频型内容**：Business Knowledge 课时以专家视频摘要 + 原视频链接为主，按模块组织。
-- **认证考试**：限时、闭卷、全多选题；倒计时、题目调色板、草稿本地保存、到时自动交卷。
+- **认证考试**：限时、闭卷、全多选题；每次从题库按固定数量抽题，并按 attempt 稳定地打乱选项顺序；倒计时、题目调色板、草稿本地保存、到时自动交卷。
+- **边考边学**：每道考试题可一键跳回对应课时/模块；右侧学习面板可折叠，链接在新标签页打开，计时不中断。
+- **双语内容**：界面默认英文，可切换中文；业务知识支持中英对照阅读（课时正文、要点、选项逐步展示双语）。
 - **成绩与复盘**：分数、通过线、逐题对比（你的选择 vs 正确答案）、解析。
 - **徽章与版本治理**：认证 `code + version` 唯一；新版本 ACTIVE 后旧徽章自动 `SUPERSEDED`，超过有效期 `EXPIRED`，可重考续期。
 - **组织洞察**：按部门/小组的认证覆盖、通过率、徽章数、临期名单、最近考试。
@@ -20,8 +22,11 @@
 | 层 | 技术 |
 | --- | --- |
 | 后端 | Java 25、Spring Boot 3.5.16、Spring Security（JWT）、Spring Data JPA、Bean Validation、Flyway、Actuator |
-| 数据库 | PostgreSQL（`postgres` profile）/ H2 PostgreSQL 兼容模式（本地默认） |
+| 数据库 | Cloud SQL for PostgreSQL（GKE）/ PostgreSQL（`postgres` profile）/ H2 PostgreSQL 兼容模式（本地默认） |
+| 存储 | Google Cloud Storage（Workload Identity）/ 本地文件系统 |
 | 前端 | React 19.3、TypeScript 7.0、Vite 8.4、Tailwind CSS 4.3、TanStack Query 5、React Router 7、lucide-react、react-markdown |
+| 测试 | JUnit 5 + MockMvc 验收测试、Vitest + Testing Library |
+| 部署 | Docker 多阶段构建、Helm（GKE）、Secret Manager CSI、Cloud SQL Auth Proxy |
 
 ## 目录结构
 
@@ -115,7 +120,7 @@ Flyway 会在启动时创建 schema。
 | GET | `/api/me/overview`、`/api/me/badges` | 学习概览、我的徽章 |
 | GET | `/api/certifications`、`/api/certifications/{id}` | 认证目录与详情 |
 | POST | `/api/certifications/{id}/attempts` | 开始考试 |
-| GET | `/api/attempts/{id}` | 考试运行数据（题目、截止时间、通过线） |
+| GET | `/api/attempts/{id}` | 考试运行数据（抽样题目、选项顺序、来源课时、截止时间、通过线） |
 | POST | `/api/attempts/{id}/submit` | 交卷并判分 |
 | GET | `/api/attempts/{id}/result` | 成绩、逐题复盘、徽章 |
 | GET | `/api/admin/stats?department=` | 管理端统计（仅 ADMIN） |
@@ -129,9 +134,46 @@ Flyway 会在启动时创建 schema。
 - 接入公司 SSO：替换 `AuthService` 的凭证校验，保留 JWT 签发与 Resource Server 配置。
 - 建议 CI 执行：`npm audit`、`npm run build`、`mvn test`、依赖漏洞扫描。
 
-## 校验
+## 自动化测试
 
 ```bash
-cd frontend && npm run typecheck && npm run build
-cd ../backend && mvn -q test
+# 后端：28 个单元 + 验收测试（H2 + Flyway，MockMvc 全链路）
+cd backend && mvn test
+
+# 前端：Vitest + Testing Library（i18n、工具函数、考试学习面板组件）
+cd frontend && npm test
 ```
+
+后端验收覆盖：登录与权限、双语课时、练习判分、课时完成门槛、考试抽题（题库 12 抽 10）、
+选项顺序稳定、交卷判分、徽章签发、越权访问与管理员统计。
+
+## 题库与双语内容维护
+
+- 认证配置在 `backend/src/main/resources/seed/certifications.yaml`：
+  - `questionCount` 控制每场考试从题库抽取的题数（小于 `questions` 数量时即抽样）；
+  - 每道题可写 `lessonOrder: N`，指向该模块第 N 个课时，考试页据此显示“学习材料”链接。
+- 中英文覆盖层在 `backend/src/main/resources/seed/i18n-zh-*.yaml`，按 `code/version/sortOrder` 幂等匹配。
+- IRRBB（题库 15 题、抽 10 题）与 ClickHouse（题库 15 题、抽 10 题）均含完整课时、练习与认证题。
+
+## 部署到 GKE
+
+```bash
+# 1) 构建并推送镜像（前端产物会打进 Spring Boot jar）
+docker build -t REGION-docker.pkg.dev/PROJECT/treasury/knowledge-center:0.1.0 .
+docker push REGION-docker.pkg.dev/PROJECT/treasury/knowledge-center:0.1.0
+
+# 2) 安装/升级（Cloud SQL Auth Proxy sidecar + Secret Manager CSI + GCS）
+helm upgrade --install tkc deploy/helm/treasury-knowledge-center -n tkc --create-namespace \
+  --set image.repository=REGION-docker.pkg.dev/PROJECT/treasury/knowledge-center \
+  --set image.tag=0.1.0 \
+  --set cloudsql.instanceConnectionName=PROJECT:REGION:INSTANCE \
+  --set app.storageBucket=PROJECT-tkc-content \
+  --set secretManager.secrets.dbPassword=projects/PROJECT/secrets/tkc-db-password/versions/latest \
+  --set secretManager.secrets.jwtSecret=projects/PROJECT/secrets/tkc-jwt-secret/versions/latest
+```
+
+- 集群需启用 Secret Manager CSI 驱动（GKE 插件），并为 KSA 绑定 Workload Identity：
+  GSA 需要 `roles/cloudsql.client`、`roles/secretmanager.secretAccessor`、`roles/storage.objectAdmin`。
+- 数据库连接由 Cloud SQL Auth Proxy 提供（`127.0.0.1:5432`），Flyway 启动时自动迁移。
+- 明文 Secret 仅用于本地/非 GCP 集群：`--set secretManager.enabled=false`。
+- 健康检查：`/actuator/health/liveness`、`/actuator/health/readiness`；HPA 默认 2–6 副本。

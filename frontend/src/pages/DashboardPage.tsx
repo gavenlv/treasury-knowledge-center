@@ -28,7 +28,7 @@ function greeting(): string {
 }
 
 export function DashboardPage() {
-  const { t, pick } = useI18n()
+  const { t } = useI18n()
   const { user } = useAuth()
   const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview })
   const tracks = useQuery({ queryKey: ['tracks'], queryFn: api.tracks.list })

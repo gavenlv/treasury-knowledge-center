@@ -61,8 +61,18 @@ public final class ExamDtos {
                                        int durationMinutes) {
     }
 
+    public record LearningSource(
+            UUID lessonId,
+            String lessonTitle,
+            String lessonTitleZh,
+            UUID moduleId,
+            String moduleTitle,
+            String moduleTitleZh
+    ) {
+    }
+
     public record ExamQuestion(UUID id, String prompt, List<LearningDtos.Option> options, String difficulty,
-                               String promptZh) {
+                               String promptZh, LearningSource source) {
     }
 
     public record AttemptRunner(UUID attemptId, String certificationTitle, String certificationVersion,

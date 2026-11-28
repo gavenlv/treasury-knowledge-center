@@ -1,10 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Clock, Flag, Grid3X3, ShieldCheck } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Clock,
+  Flag,
+  Grid3X3,
+  PanelRightClose,
+  PanelRightOpen,
+  ShieldCheck,
+} from 'lucide-react'
 import { api } from '../lib/api'
 import { cn, formatTimer } from '../lib/ui'
 import { Modal } from '../components/Modal'
+import { StudyMaterialCard } from '../components/StudyMaterialCard'
 import { InlineError } from '../components/Ui'
 import { useI18n } from '../i18n'
 
@@ -33,7 +45,7 @@ function readDraft(attemptId: string): Draft {
 
 export function ExamPage() {
   const { attemptId = '' } = useParams()
-  const { t, pick } = useI18n()
+  const { t, pick, lang, toggleLang } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const runner = useQuery({ queryKey: ['attempt', attemptId], queryFn: () => api.attempts.get(attemptId) })
@@ -42,7 +54,15 @@ export function ExamPage() {
   const [index, setIndex] = useState(draft.index)
   const [remaining, setRemaining] = useState<number | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return window.localStorage.getItem('tkc.exam.panel') !== 'closed'
+  })
   const submittedRef = useRef(false)
+
+  useEffect(() => {
+    window.localStorage.setItem('tkc.exam.panel', panelOpen ? 'open' : 'closed')
+  }, [panelOpen])
 
   const submit = useMutation({
     mutationFn: (payload: { questionId: string; selected: string[] }[]) =>
@@ -148,6 +168,19 @@ export function ExamPage() {
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={toggleLang}>
+              {lang === 'en' ? '中文' : 'EN'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setPanelOpen((open) => !open)}
+              aria-expanded={panelOpen}
+              title={panelOpen ? t('Hide study panel') : t('Show study panel')}
+            >
+              {panelOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
+              <span className="hidden sm:inline">{t('Study panel')}</span>
+            </button>
             <div className={cn('flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-sm font-bold tabular-nums', timerTone)}>
               <Clock className="size-3.5" />
               {remaining == null ? '--:--' : formatTimer(remaining)}
@@ -165,7 +198,12 @@ export function ExamPage() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <main
+        className={cn(
+          'mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6',
+          panelOpen && 'lg:grid-cols-[minmax(0,1fr)_290px]',
+        )}
+      >
         <section className="min-w-0">
           {current && (
             <div className="card p-5 sm:p-7">
@@ -250,7 +288,9 @@ export function ExamPage() {
           )}
         </section>
 
-        <aside className="space-y-4">
+        {panelOpen && (
+          <aside className="space-y-4">
+            <StudyMaterialCard source={current?.source} />
           <div className="card p-5">
             <div className="flex items-center justify-between">
               <div className="eyebrow">{t('Question palette')}</div>
@@ -307,7 +347,8 @@ export function ExamPage() {
               {t('of {count} questions. Multi-select questions are graded all-or-nothing. Your draft is saved on this device.', { count: total })}
             </p>
           </div>
-        </aside>
+          </aside>
+        )}
       </main>
 
       <Modal

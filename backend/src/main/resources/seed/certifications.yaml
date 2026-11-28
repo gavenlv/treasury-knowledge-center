@@ -7,6 +7,7 @@ certifications:
       measurement to governance decisions.
     moduleCode: irrbb
     passScore: 80
+    questionCount: 10
     durationMinutes: 25
     validMonths: 12
     lifecycleStatus: ACTIVE
@@ -14,6 +15,7 @@ certifications:
     sortOrder: 1
     questions:
       - prompt: Which actions would most directly reduce EVE sensitivity to falling interest rates?
+        lessonOrder: 2
         options:
           - Add a long-dated receive-fixed interest rate swap
           - Sell long-dated fixed-rate bonds and hold shorter floating assets
@@ -23,6 +25,7 @@ certifications:
         explanation: Falling rates hurt EVE when assets are long and fixed. Receive-fixed swaps and shortening asset duration both reduce that exposure. Pay-fixed and more fixed lending increase it.
         difficulty: ADVANCED
       - prompt: Which limitations apply to repricing gap analysis?
+        lessonOrder: 3
         options:
           - A single parallel shock hides curve twists and basis risk
           - Behavioural repricing of non-maturity deposits must be assumed
@@ -32,6 +35,7 @@ certifications:
         explanation: Gap analysis is directional and requires behavioural assumptions. It is not an exact forecast.
         difficulty: INTERMEDIATE
       - prompt: A bank is liability-sensitive in the short end and asset-sensitive in the long end. Which statements are correct?
+        lessonOrder: 2
         options:
           - Rising short rates are likely to reduce near-term NII, all else equal
           - Falling long rates may reduce EVE, all else equal
@@ -41,6 +45,7 @@ certifications:
         explanation: The gap sign changes with horizon. The two lenses can diverge, so the hedge follows the objective.
         difficulty: ADVANCED
       - prompt: Which assumptions are most likely to be challenged in an IRRBB model validation?
+        lessonOrder: 4
         options:
           - Behavioural life of non-maturity deposits
           - Deposit pass-through rates and repricing lags
@@ -50,6 +55,7 @@ certifications:
         explanation: Behavioural and option assumptions dominate model uncertainty. Presentation choices are not model assumptions.
         difficulty: INTERMEDIATE
       - prompt: A cumulative 12-month gap is −250. A 100bp parallel rise occurs. What is the approximate first-order NII impact before behavioural offsets?
+        lessonOrder: 3
         options:
           - Approximately −2.5 in NII
           - Approximately +2.5 in NII
@@ -59,6 +65,7 @@ certifications:
         explanation: ΔNII ≈ gap × Δrate = −250 × 1% = −2.5. Behavioural offsets and curve effects are ignored in this first-order estimate.
         difficulty: INTERMEDIATE
       - prompt: Which controls are expected in a sound IRRBB governance framework?
+        lessonOrder: 5
         options:
           - Board-approved risk appetite and limits
           - Independent validation of models and assumptions
@@ -68,6 +75,7 @@ certifications:
         explanation: Limits, independent validation and escalation are core controls. A single unchallenged model is a weakness.
         difficulty: FOUNDATION
       - prompt: Assets are priced off prime and liabilities off SOFR. Prime falls by more than SOFR. What is the most likely effect?
+        lessonOrder: 2
         options:
           - NII compresses due to basis risk
           - NII expands because both rates fell
@@ -77,6 +85,7 @@ certifications:
         explanation: Asset yield falls faster than funding cost, compressing margin. This is basis risk, not repricing risk.
         difficulty: ADVANCED
       - prompt: Core non-maturity deposits are reassigned a longer behavioural life. What is the most likely effect?
+        lessonOrder: 4
         options:
           - EVE sensitivity to falling rates increases, because the liability behaves more like long funding
           - EVE sensitivity to falling rates decreases, because the liability is treated as short
@@ -86,6 +95,7 @@ certifications:
         explanation: Treating NMDs as longer-dated funding lengthens liabilities, so falling rates hurt EVE more, not less.
         difficulty: ADVANCED
       - prompt: Which conditions increase mortgage prepayment risk for a bank?
+        lessonOrder: 4
         options:
           - Falling market rates relative to contract rates
           - A large pool of borrowers who have not yet refinanced
@@ -95,6 +105,7 @@ certifications:
         explanation: Prepayments accelerate when refinancing is attractive and there are borrowers left to refinance. Rising rates with no incentive reduce prepayments.
         difficulty: INTERMEDIATE
       - prompt: Which statements about supervisory IRRBB scenarios are correct?
+        lessonOrder: 5
         options:
           - They include parallel up and parallel down shocks
           - They include steepener and flattener scenarios
@@ -104,6 +115,7 @@ certifications:
         explanation: The standardised set covers parallel, slope and short-rate shocks. Banks still need their own scenarios for idiosyncratic risk.
         difficulty: FOUNDATION
       - prompt: An EVE sensitivity equals 18% of Tier 1 capital under a parallel down shock. What does this indicate?
+        lessonOrder: 2
         options:
           - The exposure exceeds the common 15% outlier threshold and needs escalation
           - It is automatically acceptable because it is below 20%
@@ -113,6 +125,7 @@ certifications:
         explanation: 15% of Tier 1 is the common supervisory outlier threshold. A breach requires analysis and escalation, not automatic acceptance.
         difficulty: INTERMEDIATE
       - prompt: Which items belong in a complete IRRBB limit framework?
+        lessonOrder: 5
         options:
           - EVE limits expressed in capital terms
           - NII-at-risk limits for the budget horizon
@@ -122,6 +135,7 @@ certifications:
         explanation: EVE, NII and gap/basis limits capture different dimensions. One combined limit would obscure the trade-offs.
         difficulty: INTERMEDIATE
       - prompt: A bank designates an interest rate swap as a cash-flow hedge of floating-rate funding. Which statements are correct?
+        lessonOrder: 5
         options:
           - Hedge accounting can reduce reported earnings volatility
           - Hedge ineffectiveness must still be measured and recognised
@@ -131,6 +145,7 @@ certifications:
         explanation: Hedge accounting changes reporting, not economics, and requires documentation and ineffectiveness measurement.
         difficulty: ADVANCED
       - prompt: Which behaviours weaken an IRRBB governance framework?
+        lessonOrder: 5
         options:
           - Adjusting behavioural assumptions until outlier tests pass
           - Escalating limit breaches with driver analysis
@@ -140,6 +155,7 @@ certifications:
         explanation: Tuning assumptions to pass tests, single-model reliance and reactive hedge review are control weaknesses. Escalation with analysis is good practice.
         difficulty: INTERMEDIATE
       - prompt: Which inputs should an independent IRRBB model validation challenge?
+        lessonOrder: 4
         options:
           - NMD behavioural life and volume assumptions
           - Prepayment speed calibration and burnout
@@ -291,6 +307,7 @@ certifications:
       Validates practical knowledge of MergeTree design, query performance and operational hygiene.
     moduleCode: clickhouse
     passScore: 80
+    questionCount: 10
     durationMinutes: 20
     validMonths: 12
     lifecycleStatus: ACTIVE
@@ -298,6 +315,7 @@ certifications:
     sortOrder: 5
     questions:
       - prompt: Why are frequent single-row inserts problematic in ClickHouse?
+        lessonOrder: 4
         options:
           - They create many small parts and increase merge pressure
           - They violate SQL standards
@@ -307,6 +325,7 @@ certifications:
         explanation: Each insert creates a part. Many small parts stress background merges and degrade performance.
         difficulty: FOUNDATION
       - prompt: A query filters on created_date and aggregates by customer_id. Which ORDER BY best supports it?
+        lessonOrder: 1
         options:
           - ORDER BY (created_date, customer_id)
           - ORDER BY (customer_id, created_date)
@@ -316,6 +335,7 @@ certifications:
         explanation: The leading column should match the range filter, followed by the aggregation key.
         difficulty: INTERMEDIATE
       - prompt: Which statements about the ClickHouse sparse primary index are correct?
+        lessonOrder: 1
         options:
           - It stores one mark per granule rather than one entry per row
           - It helps skip granules that cannot match the query
@@ -325,6 +345,7 @@ certifications:
         explanation: The sparse index prunes granules based on the sort key. Selected columns still need to be read.
         difficulty: INTERMEDIATE
       - prompt: Which partitioning choices are risky?
+        lessonOrder: 1
         options:
           - Partitioning by a high-cardinality user identifier
           - Creating thousands of tiny partitions
@@ -334,6 +355,7 @@ certifications:
         explanation: High-cardinality or unused partition keys create overhead. Time-based partitions support retention.
         difficulty: INTERMEDIATE
       - prompt: Which statements about ClickHouse materialized views are correct?
+        lessonOrder: 4
         options:
           - They process data as it is inserted into the source table
           - They usually write into a target table
@@ -343,6 +365,7 @@ certifications:
         explanation: Materialized views transform new inserts. Backfill is a separate, explicit operation.
         difficulty: ADVANCED
       - prompt: Which tools help diagnose why a ClickHouse query is slow?
+        lessonOrder: 2
         options:
           - EXPLAIN indexes = 1
           - system.query_log
@@ -352,6 +375,7 @@ certifications:
         explanation: Inspect index usage, execution history and part hygiene. Disabling indexes is not a diagnostic technique.
         difficulty: INTERMEDIATE
       - prompt: Which workloads are a poor fit for ClickHouse?
+        lessonOrder: 1
         options:
           - Frequent single-row updates by primary key
           - Transactional multi-statement workloads
@@ -361,6 +385,7 @@ certifications:
         explanation: ClickHouse is optimised for analytical scans, not OLTP-style updates or point lookups.
         difficulty: FOUNDATION
       - prompt: Which statements distinguish replication from sharding?
+        lessonOrder: 3
         options:
           - Replication improves availability and read throughput for the same data
           - Sharding splits data across nodes to scale capacity
@@ -370,6 +395,7 @@ certifications:
         explanation: Replication copies data for availability; sharding partitions data for capacity. Production clusters often combine both.
         difficulty: FOUNDATION
       - prompt: A distributed query returns incorrect aggregates after a join. What is the most likely fix?
+        lessonOrder: 3
         options:
           - Rewrite the join as GLOBAL JOIN so the right-hand side reaches every shard
           - Add more replicas to the cluster
@@ -379,6 +405,7 @@ certifications:
         explanation: Joins execute per shard unless written as GLOBAL JOIN, which ships the right-hand table to every shard first.
         difficulty: ADVANCED
       - prompt: Which statements about ClickHouse replication consistency are correct?
+        lessonOrder: 3
         options:
           - Reads are eventually consistent by default
           - select_sequential_consistency = 1 forces reads to see completed writes
@@ -388,6 +415,7 @@ certifications:
         explanation: Default reads are eventually consistent; sequential consistency trades latency for visibility. Inserts are not synchronously committed to every replica.
         difficulty: ADVANCED
       - prompt: Which considerations apply when choosing a sharding key?
+        lessonOrder: 3
         options:
           - The key should spread rows evenly across shards
           - It should align with common high-volume filter patterns
@@ -397,6 +425,7 @@ certifications:
         explanation: Even spread and query alignment matter, and shard keys are costly to change. Random keys can spread well but often hurt co-located queries.
         difficulty: INTERMEDIATE
       - prompt: Which practices reduce part pressure from many small producers?
+        lessonOrder: 4
         options:
           - Client-side batching into larger inserts
           - Server-side async inserts with a flush interval
@@ -406,6 +435,7 @@ certifications:
         explanation: Batching, async inserts and buffering reduce part creation. One request per event creates the part explosion.
         difficulty: FOUNDATION
       - prompt: Retried batches are creating duplicate rows. Which mechanism is the right first fix?
+        lessonOrder: 4
         options:
           - insert_deduplication_token with a stable value per batch
           - OPTIMIZE TABLE after every insert
@@ -415,6 +445,7 @@ certifications:
         explanation: Deduplication tokens make retried inserts idempotent. Repeated OPTIMIZE is expensive and dashboard-only dedupe hides the problem.
         difficulty: INTERMEDIATE
       - prompt: Which levers control retention and storage cost in ClickHouse?
+        lessonOrder: 5
         options:
           - TTL rules that expire or move old data
           - Tiered storage to object storage for cold data
@@ -424,6 +455,7 @@ certifications:
         explanation: TTL, tiering and compression reduce cost. Excessive small partitions increase overhead instead.
         difficulty: INTERMEDIATE
       - prompt: A large aggregation is being OOM-killed. Which settings or controls help?
+        lessonOrder: 2
         options:
           - max_bytes_before_external_group_by to spill aggregation to disk
           - Resource quotas per user or workload class

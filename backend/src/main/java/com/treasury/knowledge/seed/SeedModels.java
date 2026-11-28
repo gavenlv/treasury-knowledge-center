@@ -43,13 +43,13 @@ public final class SeedModels {
     }
 
     public record QuestionSeed(String prompt, List<String> options, List<String> correct, String explanation,
-                               String difficulty) {
+                               String difficulty, Integer lessonOrder) {
     }
 
     public record CertificationSeed(String code, String version, String title, String description, String moduleCode,
                                     Integer passScore, Integer durationMinutes, Integer validMonths,
                                     String lifecycleStatus, String effectiveFrom, String retiredAt,
-                                    Integer sortOrder, List<QuestionSeed> questions) {
+                                    Integer sortOrder, Integer questionCount, List<QuestionSeed> questions) {
         public CertificationSeed {
             questions = questions == null ? List.of() : questions;
         }
