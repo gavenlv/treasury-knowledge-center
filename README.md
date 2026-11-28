@@ -1,2 +1,137 @@
-# treasuryu
-learning and assess app
+# Treasury Knowledge Center
+
+交付式学习与内部认证平台：覆盖 **Business Knowledge**、**Technology**、**流程与规范** 三条学习路径，边学边练、即时判分，完成后参加限时多选题认证考试，通过即获得版本化徽章；管理端按部门/小组统计认证覆盖、通过率与临期徽章。
+
+技术选型与取舍见 [docs/tech-selection.md](docs/tech-selection.md)。
+
+## 功能
+
+- **学习路径**：3 条 track / 14 个模块 / 23 个课时，支持顺序学习与进度追踪。
+- **交互式学习**：每个知识点配练习题，多选即时判分并给出正确选项与解析；练习全部答对才能完成课时。
+- **视频型内容**：Business Knowledge 课时以专家视频摘要 + 原视频链接为主，按模块组织。
+- **认证考试**：限时、闭卷、全多选题；倒计时、题目调色板、草稿本地保存、到时自动交卷。
+- **成绩与复盘**：分数、通过线、逐题对比（你的选择 vs 正确答案）、解析。
+- **徽章与版本治理**：认证 `code + version` 唯一；新版本 ACTIVE 后旧徽章自动 `SUPERSEDED`，超过有效期 `EXPIRED`，可重考续期。
+- **组织洞察**：按部门/小组的认证覆盖、通过率、徽章数、临期名单、最近考试。
+- **演示数据**：18 个用户、43 道考试题、9 个认证版本（含已退役旧版本），启动时幂等写入。
+
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 后端 | Java 25、Spring Boot 3.5.16、Spring Security（JWT）、Spring Data JPA、Bean Validation、Flyway、Actuator |
+| 数据库 | PostgreSQL（`postgres` profile）/ H2 PostgreSQL 兼容模式（本地默认） |
+| 前端 | React 19.3、TypeScript 7.0、Vite 8.4、Tailwind CSS 4.3、TanStack Query 5、React Router 7、lucide-react、react-markdown |
+
+## 目录结构
+
+```
+backend/    Spring Boot API、Flyway 迁移、YAML 种子内容
+frontend/   React SPA（构建产物输出到 backend/src/main/resources/static）
+docs/       技术选型等文档
+```
+
+## 快速开始
+
+前置：JDK 25、Maven 3.9+、Node.js 22+。
+
+### 1. 启动后端（含 H2 + 演示数据）
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+- API 与已构建的前端：<http://localhost:18080>
+- 数据库文件：`backend/data/tkc.mv.db`（删除即可重置演示数据）
+- 健康检查：`GET /actuator/health`
+
+### 2. 前端开发模式（可选）
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173，/api 代理到 18080
+```
+
+### 3. 单进程部署
+
+```bash
+cd frontend
+npm run build      # 输出到 backend/src/main/resources/static
+cd ../backend
+mvn package && java -jar target/knowledge-center-0.1.0.jar
+```
+
+Spring Boot 同时提供 SPA（含前端路由回退）与 `/api`。
+
+### 4. 使用 PostgreSQL
+
+```bash
+export SPRING_PROFILES_ACTIVE=postgres
+export DB_URL=jdbc:postgresql://localhost:5432/tkc
+export DB_USERNAME=tkc
+export DB_PASSWORD=tkc
+export APP_JWT_SECRET=<至少 32 字节随机串>
+export APP_SEED_ENABLED=false
+```
+
+Flyway 会在启动时创建 schema。
+
+## 演示账号
+
+| 角色 | 邮箱 | 密码 |
+| --- | --- | --- |
+| 管理员 | `admin@treasury.example` | `Admin#2026` |
+| 学习者 | `jordan.lee@treasury.example` | `Learner#2026` |
+
+其他演示用户见 `DemoDataSeeder`，统一口令 `Learner#2026`。
+
+## 认证版本规则
+
+1. 认证按 `code + version` 存储，状态为 `ACTIVE` / `DRAFT` / `RETIRED`。
+2. 考试开始时锁定版本；成绩与徽章都指向该版本。
+3. 同 `code` 出现更新的 `ACTIVE` 版本时，旧徽章显示为 `SUPERSEDED`。
+4. 徽章超过 `expiresAt`（通过日期 + `validMonths`）后显示 `EXPIRED`，可重考当前版本。
+5. 重考通过会重新签发/续期徽章，历史 attempts 全部保留。
+
+## 内容维护
+
+- 课程、视频、题目、认证：`backend/src/main/resources/seed/tracks-*.yaml`、`certifications.yaml`。
+- 结构变更：新增 Flyway 迁移（`backend/src/main/resources/db/migration/V2__*.sql`），不要修改已发布的 `V1`。
+- 种子写入是幂等的：按 code/version 判断是否已存在，重启不会重复插入。
+
+## 主要 API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/auth/login` | 登录，返回 JWT |
+| GET | `/api/auth/me` | 当前用户 |
+| GET | `/api/tracks`、`/api/tracks/{code}` | 学习路径与模块 |
+| GET | `/api/modules/{id}` | 模块详情（课时、视频、认证入口） |
+| GET | `/api/lessons/{id}` | 课时内容与练习题 |
+| POST | `/api/lessons/{id}/practice/check` | 练习判分 |
+| POST | `/api/lessons/{id}/complete` | 完成课时（需练习全对） |
+| GET | `/api/me/overview`、`/api/me/badges` | 学习概览、我的徽章 |
+| GET | `/api/certifications`、`/api/certifications/{id}` | 认证目录与详情 |
+| POST | `/api/certifications/{id}/attempts` | 开始考试 |
+| GET | `/api/attempts/{id}` | 考试运行数据（题目、截止时间、通过线） |
+| POST | `/api/attempts/{id}/submit` | 交卷并判分 |
+| GET | `/api/attempts/{id}/result` | 成绩、逐题复盘、徽章 |
+| GET | `/api/admin/stats?department=` | 管理端统计（仅 ADMIN） |
+
+## 安全与运维
+
+- JWT 使用 HS256；生产必须通过 `APP_JWT_SECRET` 注入独立密钥，令牌默认 8 小时。
+- 口令 BCrypt（cost 12）；登录错误统一提示；全局异常不返回堆栈。
+- `/api/admin/**` 仅 `ROLE_ADMIN`；其余 `/api/**` 需认证；静态资源仅允许 GET。
+- CORS 白名单在 `application.yml` 的 `app.allowed-origins`。
+- 接入公司 SSO：替换 `AuthService` 的凭证校验，保留 JWT 签发与 Resource Server 配置。
+- 建议 CI 执行：`npm audit`、`npm run build`、`mvn test`、依赖漏洞扫描。
+
+## 校验
+
+```bash
+cd frontend && npm run typecheck && npm run build
+cd ../backend && mvn -q test
+```

@@ -1,0 +1,662 @@
+certifications:
+  - code: IRRBB
+    version: "2.0"
+    title: IRRBB Certified Practitioner
+    description: >-
+      Demonstrates the ability to interpret IRRBB exposures, challenge assumptions and connect
+      measurement to governance decisions.
+    moduleCode: irrbb
+    passScore: 80
+    durationMinutes: 25
+    validMonths: 12
+    lifecycleStatus: ACTIVE
+    effectiveFrom: "2026-01-15"
+    sortOrder: 1
+    questions:
+      - prompt: Which actions would most directly reduce EVE sensitivity to falling interest rates?
+        options:
+          - Add a long-dated receive-fixed interest rate swap
+          - Sell long-dated fixed-rate bonds and hold shorter floating assets
+          - Add a pay-fixed swap with a short tenor
+          - Increase fixed-rate lending funded by overnight borrowing
+        correct: [A, B]
+        explanation: Falling rates hurt EVE when assets are long and fixed. Receive-fixed swaps and shortening asset duration both reduce that exposure. Pay-fixed and more fixed lending increase it.
+        difficulty: ADVANCED
+      - prompt: Which limitations apply to repricing gap analysis?
+        options:
+          - A single parallel shock hides curve twists and basis risk
+          - Behavioural repricing of non-maturity deposits must be assumed
+          - Embedded options are not captured by contractual repricing dates
+          - It provides an exact forecast of future NII
+        correct: [A, B, C]
+        explanation: Gap analysis is directional and requires behavioural assumptions. It is not an exact forecast.
+        difficulty: INTERMEDIATE
+      - prompt: A bank is liability-sensitive in the short end and asset-sensitive in the long end. Which statements are correct?
+        options:
+          - Rising short rates are likely to reduce near-term NII, all else equal
+          - Falling long rates may reduce EVE, all else equal
+          - NII and EVE will always improve together
+          - The appropriate hedge depends on whether the objective is earnings or value
+        correct: [A, B, D]
+        explanation: The gap sign changes with horizon. The two lenses can diverge, so the hedge follows the objective.
+        difficulty: ADVANCED
+      - prompt: Which assumptions are most likely to be challenged in an IRRBB model validation?
+        options:
+          - Behavioural life of non-maturity deposits
+          - Deposit pass-through rates and repricing lags
+          - Mortgage prepayment speeds
+          - The font used in the ALM committee pack
+        correct: [A, B, C]
+        explanation: Behavioural and option assumptions dominate model uncertainty. Presentation choices are not model assumptions.
+        difficulty: INTERMEDIATE
+      - prompt: A cumulative 12-month gap is −250. A 100bp parallel rise occurs. What is the approximate first-order NII impact before behavioural offsets?
+        options:
+          - Approximately −2.5 in NII
+          - Approximately +2.5 in NII
+          - No impact because the shock is parallel
+          - Cannot be estimated from a gap
+        correct: [A]
+        explanation: ΔNII ≈ gap × Δrate = −250 × 1% = −2.5. Behavioural offsets and curve effects are ignored in this first-order estimate.
+        difficulty: INTERMEDIATE
+      - prompt: Which controls are expected in a sound IRRBB governance framework?
+        options:
+          - Board-approved risk appetite and limits
+          - Independent validation of models and assumptions
+          - Documented escalation when limits are breached
+          - Reliance on a single model without backtesting
+        correct: [A, B, C]
+        explanation: Limits, independent validation and escalation are core controls. A single unchallenged model is a weakness.
+        difficulty: FOUNDATION
+      - prompt: Assets are priced off prime and liabilities off SOFR. Prime falls by more than SOFR. What is the most likely effect?
+        options:
+          - NII compresses due to basis risk
+          - NII expands because both rates fell
+          - EVE is unaffected because both legs are floating
+          - The bank is asset-sensitive at the short end
+        correct: [A]
+        explanation: Asset yield falls faster than funding cost, compressing margin. This is basis risk, not repricing risk.
+        difficulty: ADVANCED
+      - prompt: Core non-maturity deposits are reassigned a longer behavioural life. What is the most likely effect?
+        options:
+          - EVE sensitivity to falling rates increases, because the liability behaves more like long funding
+          - EVE sensitivity to falling rates decreases, because the liability is treated as short
+          - NII is unaffected in every scenario
+          - The change has no effect on the repricing gap
+        correct: [A]
+        explanation: Treating NMDs as longer-dated funding lengthens liabilities, so falling rates hurt EVE more, not less.
+        difficulty: ADVANCED
+      - prompt: Which conditions increase mortgage prepayment risk for a bank?
+        options:
+          - Falling market rates relative to contract rates
+          - A large pool of borrowers who have not yet refinanced
+          - Rising rates with no refinancing incentive
+          - A wide refinancing incentive and aggressive competitor pricing
+        correct: [A, B, D]
+        explanation: Prepayments accelerate when refinancing is attractive and there are borrowers left to refinance. Rising rates with no incentive reduce prepayments.
+        difficulty: INTERMEDIATE
+      - prompt: Which statements about supervisory IRRBB scenarios are correct?
+        options:
+          - They include parallel up and parallel down shocks
+          - They include steepener and flattener scenarios
+          - They include short-rate up and short-rate down scenarios
+          - They replace the need for bank-specific stress scenarios
+        correct: [A, B, C]
+        explanation: The standardised set covers parallel, slope and short-rate shocks. Banks still need their own scenarios for idiosyncratic risk.
+        difficulty: FOUNDATION
+      - prompt: An EVE sensitivity equals 18% of Tier 1 capital under a parallel down shock. What does this indicate?
+        options:
+          - The exposure exceeds the common 15% outlier threshold and needs escalation
+          - It is automatically acceptable because it is below 20%
+          - EVE outlier tests only apply to trading books
+          - Nothing, because EVE is not a regulatory measure
+        correct: [A]
+        explanation: 15% of Tier 1 is the common supervisory outlier threshold. A breach requires analysis and escalation, not automatic acceptance.
+        difficulty: INTERMEDIATE
+      - prompt: Which items belong in a complete IRRBB limit framework?
+        options:
+          - EVE limits expressed in capital terms
+          - NII-at-risk limits for the budget horizon
+          - Gap and basis early-warning triggers
+          - A single limit that covers earnings and value together
+        correct: [A, B, C]
+        explanation: EVE, NII and gap/basis limits capture different dimensions. One combined limit would obscure the trade-offs.
+        difficulty: INTERMEDIATE
+      - prompt: A bank designates an interest rate swap as a cash-flow hedge of floating-rate funding. Which statements are correct?
+        options:
+          - Hedge accounting can reduce reported earnings volatility
+          - Hedge ineffectiveness must still be measured and recognised
+          - Hedge accounting removes the economic exposure
+          - Documentation of the hedged item and risk is required
+        correct: [A, B, D]
+        explanation: Hedge accounting changes reporting, not economics, and requires documentation and ineffectiveness measurement.
+        difficulty: ADVANCED
+      - prompt: Which behaviours weaken an IRRBB governance framework?
+        options:
+          - Adjusting behavioural assumptions until outlier tests pass
+          - Escalating limit breaches with driver analysis
+          - Relying on one unchallenged model for all decisions
+          - Reviewing hedge effectiveness only after a loss
+        correct: [A, C, D]
+        explanation: Tuning assumptions to pass tests, single-model reliance and reactive hedge review are control weaknesses. Escalation with analysis is good practice.
+        difficulty: INTERMEDIATE
+      - prompt: Which inputs should an independent IRRBB model validation challenge?
+        options:
+          - NMD behavioural life and volume assumptions
+          - Prepayment speed calibration and burnout
+          - Deposit pass-through beta and repricing lag
+          - The layout template of the ALCO pack
+        correct: [A, B, C]
+        explanation: Validation tests material modelling inputs. Report layout is a presentation choice, not a model assumption.
+        difficulty: FOUNDATION
+
+  - code: IRRBB
+    version: "1.0"
+    title: IRRBB Certified Practitioner
+    description: >-
+      Previous version of the IRRBB certification, retired when version 2.0 took effect.
+    moduleCode: irrbb
+    passScore: 80
+    durationMinutes: 25
+    validMonths: 12
+    lifecycleStatus: RETIRED
+    effectiveFrom: "2024-03-01"
+    retiredAt: "2026-01-15"
+    sortOrder: 2
+    questions: []
+
+  - code: LIQUIDITY
+    version: "1.0"
+    title: Liquidity & Funding Certified Analyst
+    description: >-
+      Covers the survival constraint, LCR and NSFR mechanics, funding concentration and contingency
+      planning.
+    moduleCode: liquidity
+    passScore: 80
+    durationMinutes: 20
+    validMonths: 12
+    lifecycleStatus: ACTIVE
+    effectiveFrom: "2025-09-01"
+    sortOrder: 3
+    questions:
+      - prompt: Which statements correctly distinguish the LCR and NSFR?
+        options:
+          - The LCR measures survival over a 30-day stress
+          - The NSFR measures structural funding stability over one year
+          - The LCR replaces the need for a contingency funding plan
+          - Both ratios depend on behavioural assumptions
+        correct: [A, B, D]
+        explanation: The LCR is short-horizon survival; the NSFR is structural. A CFP remains necessary and both measures rely on assumptions.
+        difficulty: FOUNDATION
+      - prompt: Which characteristics are expected of high-quality liquid assets?
+        options:
+          - Low credit and market risk
+          - Easy and reliable valuation
+          - Low correlation with risky assets
+          - High yield to maximise carry
+        correct: [A, B, C]
+        explanation: HQLA prioritises safety and liquidity, not yield.
+        difficulty: FOUNDATION
+      - prompt: Which dimensions of funding concentration should be monitored?
+        options:
+          - Investor concentration across debt instruments
+          - Maturity walls in a single quarter
+          - Reliance on one collateral type for secured funding
+          - The number of internal meetings about funding
+        correct: [A, B, C]
+        explanation: Investor, tenor and collateral concentration are material. Meeting volume is not a risk metric.
+        difficulty: INTERMEDIATE
+      - prompt: Which statements about a contingency funding plan are correct?
+        options:
+          - It defines early-warning triggers and decision rights
+          - It should be tested in a tabletop exercise
+          - It should identify pre-arranged collateral capacity
+          - It only needs to exist, not be exercised
+        correct: [A, B, C]
+        explanation: A CFP is a tested playbook with triggers, capacity and ownership. Existence without testing is insufficient.
+        difficulty: INTERMEDIATE
+      - prompt: A bank has a strong LCR but a weak NSFR. What is the most likely structural problem?
+        options:
+          - Reliance on short-term wholesale funding for long-dated assets
+          - Too much cash held at the central bank
+          - Insufficient intraday liquidity
+          - Excess long-term stable funding
+        correct: [A]
+        explanation: A weak NSFR points to short-tenor funding supporting long-dated assets. Excess HQLA affects the LCR, not the NSFR negatively.
+        difficulty: ADVANCED
+
+  - code: STRESS
+    version: "1.0"
+    title: Stress Testing Practitioner
+    description: >-
+      Scenario design, transmission into capital and liquidity, reverse stress testing and the use
+      test.
+    moduleCode: stress-testing
+    passScore: 80
+    durationMinutes: 20
+    validMonths: 12
+    lifecycleStatus: ACTIVE
+    effectiveFrom: "2025-10-01"
+    sortOrder: 4
+    questions:
+      - prompt: Which elements should a stress scenario contain?
+        options:
+          - A coherent narrative linking the shock to transmission channels
+          - A defined set of variables and horizon
+          - Severity calibrated to history, appetite or a reverse stress point
+          - A single forecast of next year's budget
+        correct: [A, B, C]
+        explanation: Scenarios need narrative, variables, severity and horizon. They are not budgets.
+        difficulty: FOUNDATION
+      - prompt: What is the primary purpose of reverse stress testing?
+        options:
+          - Identify scenarios that make the business model unviable
+          - Confirm the base-case forecast
+          - Replace going-concern capital planning
+          - Prove that the bank cannot fail
+        correct: [A]
+        explanation: Reverse stress testing works backwards from failure to reveal vulnerabilities and support recovery planning.
+        difficulty: INTERMEDIATE
+      - prompt: Why is a static balance sheet assumption dangerous in a severe stress?
+        options:
+          - It ignores deleveraging and management actions that would occur
+          - It overstates the severity of losses
+          - It understates or misstates the path of risk-weighted assets
+          - It removes the need for satellite models
+        correct: [A, C]
+        explanation: Static balances ignore realistic balance-sheet dynamics and can misstate capital outcomes.
+        difficulty: ADVANCED
+      - prompt: Which outcomes demonstrate that a stress test passed the use test?
+        options:
+          - Results changed a limit or buffer decision
+          - Results informed recovery planning
+          - Results were discussed and challenged by a committee
+          - The report was long and detailed
+        correct: [A, B, C]
+        explanation: Use means decisions and governance, not document length.
+        difficulty: INTERMEDIATE
+      - prompt: Which statements about capital and liquidity stress are correct?
+        options:
+          - Capital stress asks whether losses erode buffers below requirements
+          - Liquidity stress asks whether cash outflows exhaust available liquidity
+          - The same scenario can be mild for one lens and severe for the other
+          - Liquidity stress is always a subset of capital stress
+        correct: [A, B, C]
+        explanation: The two lenses answer different questions and can diverge in severity.
+        difficulty: FOUNDATION
+
+  - code: CLICKHOUSE
+    version: "1.0"
+    title: ClickHouse Analytics Practitioner
+    description: >-
+      Validates practical knowledge of MergeTree design, query performance and operational hygiene.
+    moduleCode: clickhouse
+    passScore: 80
+    durationMinutes: 20
+    validMonths: 12
+    lifecycleStatus: ACTIVE
+    effectiveFrom: "2025-11-01"
+    sortOrder: 5
+    questions:
+      - prompt: Why are frequent single-row inserts problematic in ClickHouse?
+        options:
+          - They create many small parts and increase merge pressure
+          - They violate SQL standards
+          - They make the primary index unusable permanently
+          - They bypass replication
+        correct: [A]
+        explanation: Each insert creates a part. Many small parts stress background merges and degrade performance.
+        difficulty: FOUNDATION
+      - prompt: A query filters on created_date and aggregates by customer_id. Which ORDER BY best supports it?
+        options:
+          - ORDER BY (created_date, customer_id)
+          - ORDER BY (customer_id, created_date)
+          - ORDER BY (created_date) only
+          - ORDER BY tuple()
+        correct: [A]
+        explanation: The leading column should match the range filter, followed by the aggregation key.
+        difficulty: INTERMEDIATE
+      - prompt: Which statements about the ClickHouse sparse primary index are correct?
+        options:
+          - It stores one mark per granule rather than one entry per row
+          - It helps skip granules that cannot match the query
+          - It eliminates the need to read column data
+          - It is defined by the ORDER BY key
+        correct: [A, B, D]
+        explanation: The sparse index prunes granules based on the sort key. Selected columns still need to be read.
+        difficulty: INTERMEDIATE
+      - prompt: Which partitioning choices are risky?
+        options:
+          - Partitioning by a high-cardinality user identifier
+          - Creating thousands of tiny partitions
+          - Partitioning by month when old months are routinely dropped
+          - Partitioning by a value that is never filtered
+        correct: [A, B, D]
+        explanation: High-cardinality or unused partition keys create overhead. Time-based partitions support retention.
+        difficulty: INTERMEDIATE
+      - prompt: Which statements about ClickHouse materialized views are correct?
+        options:
+          - They process data as it is inserted into the source table
+          - They usually write into a target table
+          - They automatically backfill historical data
+          - They can reduce repeated aggregation cost
+        correct: [A, B, D]
+        explanation: Materialized views transform new inserts. Backfill is a separate, explicit operation.
+        difficulty: ADVANCED
+      - prompt: Which tools help diagnose why a ClickHouse query is slow?
+        options:
+          - EXPLAIN indexes = 1
+          - system.query_log
+          - system.parts
+          - Disabling all indexes
+        correct: [A, B, C]
+        explanation: Inspect index usage, execution history and part hygiene. Disabling indexes is not a diagnostic technique.
+        difficulty: INTERMEDIATE
+      - prompt: Which workloads are a poor fit for ClickHouse?
+        options:
+          - Frequent single-row updates by primary key
+          - Transactional multi-statement workloads
+          - Large scans and aggregations over event data
+          - Repeated point lookups of individual records
+        correct: [A, B, D]
+        explanation: ClickHouse is optimised for analytical scans, not OLTP-style updates or point lookups.
+        difficulty: FOUNDATION
+      - prompt: Which statements distinguish replication from sharding?
+        options:
+          - Replication improves availability and read throughput for the same data
+          - Sharding splits data across nodes to scale capacity
+          - Replication and sharding are the same mechanism with different names
+          - A cluster can use both together
+        correct: [A, B, D]
+        explanation: Replication copies data for availability; sharding partitions data for capacity. Production clusters often combine both.
+        difficulty: FOUNDATION
+      - prompt: A distributed query returns incorrect aggregates after a join. What is the most likely fix?
+        options:
+          - Rewrite the join as GLOBAL JOIN so the right-hand side reaches every shard
+          - Add more replicas to the cluster
+          - Drop the Distributed table and query shards manually
+          - Enable sequential consistency on the join
+        correct: [A]
+        explanation: Joins execute per shard unless written as GLOBAL JOIN, which ships the right-hand table to every shard first.
+        difficulty: ADVANCED
+      - prompt: Which statements about ClickHouse replication consistency are correct?
+        options:
+          - Reads are eventually consistent by default
+          - select_sequential_consistency = 1 forces reads to see completed writes
+          - Sequential consistency can add read latency
+          - Replicas synchronously commit every insert to all nodes before acknowledging
+        correct: [A, B, C]
+        explanation: Default reads are eventually consistent; sequential consistency trades latency for visibility. Inserts are not synchronously committed to every replica.
+        difficulty: ADVANCED
+      - prompt: Which considerations apply when choosing a sharding key?
+        options:
+          - The key should spread rows evenly across shards
+          - It should align with common high-volume filter patterns
+          - Changing it later requires rewriting data
+          - A high-cardinality random UUID per event is always ideal
+        correct: [A, B, C]
+        explanation: Even spread and query alignment matter, and shard keys are costly to change. Random keys can spread well but often hurt co-located queries.
+        difficulty: INTERMEDIATE
+      - prompt: Which practices reduce part pressure from many small producers?
+        options:
+          - Client-side batching into larger inserts
+          - Server-side async inserts with a flush interval
+          - One HTTP request per event with default settings
+          - Buffering through Kafka before insertion
+        correct: [A, B, D]
+        explanation: Batching, async inserts and buffering reduce part creation. One request per event creates the part explosion.
+        difficulty: FOUNDATION
+      - prompt: Retried batches are creating duplicate rows. Which mechanism is the right first fix?
+        options:
+          - insert_deduplication_token with a stable value per batch
+          - OPTIMIZE TABLE after every insert
+          - Switching to MergeTree without deduplication
+          - Deduplicating only in dashboards
+        correct: [A]
+        explanation: Deduplication tokens make retried inserts idempotent. Repeated OPTIMIZE is expensive and dashboard-only dedupe hides the problem.
+        difficulty: INTERMEDIATE
+      - prompt: Which levers control retention and storage cost in ClickHouse?
+        options:
+          - TTL rules that expire or move old data
+          - Tiered storage to object storage for cold data
+          - Compression codecs such as ZSTD or Delta
+          - Creating many small partitions to improve pruning
+        correct: [A, B, C]
+        explanation: TTL, tiering and compression reduce cost. Excessive small partitions increase overhead instead.
+        difficulty: INTERMEDIATE
+      - prompt: A large aggregation is being OOM-killed. Which settings or controls help?
+        options:
+          - max_bytes_before_external_group_by to spill aggregation to disk
+          - Resource quotas per user or workload class
+          - Disabling the query log
+          - max_memory_usage aligned to the node profile
+        correct: [A, B, D]
+        explanation: External aggregation, quotas and memory limits protect the node. The query log is not the memory consumer.
+        difficulty: ADVANCED
+
+  - code: FLINK
+    version: "1.0"
+    title: Flink Streaming Practitioner
+    description: >-
+      State, checkpoints, exactly-once delivery and event-time correctness.
+    moduleCode: flink
+    passScore: 80
+    durationMinutes: 20
+    validMonths: 12
+    lifecycleStatus: ACTIVE
+    effectiveFrom: "2025-10-15"
+    sortOrder: 6
+    questions:
+      - prompt: Which statements about Flink checkpoint barriers are correct?
+        options:
+          - Barriers are injected into the stream to align snapshots
+          - An operator snapshots state after receiving barriers on all inputs
+          - Barriers bypass sinks entirely
+          - Checkpoints combine state with source positions
+        correct: [A, B, D]
+        explanation: Barriers align state snapshots across the topology, and checkpoints include source offsets.
+        difficulty: INTERMEDIATE
+      - prompt: What distinguishes a savepoint from a checkpoint?
+        options:
+          - Savepoints are triggered manually and are portable across upgrades
+          - Checkpoints are automatic and used for recovery
+          - Savepoints replace the need for checkpoints
+          - Checkpoints are always retained forever
+        correct: [A, B]
+        explanation: Savepoints support planned upgrades; checkpoints support failure recovery.
+        difficulty: FOUNDATION
+      - prompt: Which sink patterns support end-to-end exactly-once semantics?
+        options:
+          - A transactional two-phase-commit sink
+          - An idempotent upsert keyed deterministically
+          - A plain append sink with at-least-once retries
+          - A replayable source with offsets aligned to checkpoints
+        correct: [A, B, D]
+        explanation: Transactions or idempotence plus aligned replayable sources provide end-to-end exactly-once.
+        difficulty: ADVANCED
+      - prompt: Which statements about watermarks are correct?
+        options:
+          - A watermark signals that earlier events are not expected
+          - Watermarks allow windows to decide when to fire
+          - Watermarks guarantee no late data will arrive
+          - Very conservative watermarks can increase state size and latency
+        correct: [A, B, D]
+        explanation: Watermarks are heuristic claims. They do not guarantee completeness.
+        difficulty: INTERMEDIATE
+      - prompt: Which late-data strategies are legitimate?
+        options:
+          - Drop late events and accept incomplete results
+          - Allow lateness and emit updated window results
+          - Route late events to a side output for reconciliation
+          - Ignore event time and use processing time instead
+        correct: [A, B, C]
+        explanation: Dropping, updating and side outputs are explicit choices. Switching to processing time changes semantics rather than solving lateness.
+        difficulty: INTERMEDIATE
+      - prompt: Checkpoint alignment time is rising steadily. What are the most likely causes?
+        options:
+          - Backpressure from a slow downstream operator
+          - A sink that cannot keep up with volume
+          - Growth in keyed state
+          - A smaller checkpoint interval
+        correct: [A, B, C]
+        explanation: Backpressure, slow sinks and state growth delay barrier alignment. Checkpoint interval changes frequency, not alignment duration.
+        difficulty: ADVANCED
+
+  - code: KUBERNETES
+    version: "1.0"
+    title: Kubernetes Operations Practitioner
+    description: >-
+      Workload selection, probes, resource management and resilience across failure domains.
+    moduleCode: kubernetes
+    passScore: 80
+    durationMinutes: 20
+    validMonths: 12
+    lifecycleStatus: ACTIVE
+    effectiveFrom: "2025-09-15"
+    sortOrder: 7
+    questions:
+      - prompt: When is a StatefulSet preferred over a Deployment?
+        options:
+          - The workload needs stable network identity
+          - The workload needs per-pod persistent storage
+          - The workload requires ordered rollout
+          - The workload is a stateless API with interchangeable pods
+        correct: [A, B, C]
+        explanation: StatefulSets provide identity, storage and ordering. Stateless APIs normally use Deployments.
+        difficulty: FOUNDATION
+      - prompt: Which statements about probes are correct?
+        options:
+          - Readiness failure removes the pod from Service endpoints
+          - Liveness failure restarts the container
+          - Liveness should fail when a downstream dependency is unavailable
+          - Startup probes protect slow-starting applications
+        correct: [A, B, D]
+        explanation: Liveness tests the process, not dependencies. Restarting every pod during a dependency outage makes things worse.
+        difficulty: INTERMEDIATE
+      - prompt: Which statements about resource requests and limits are correct?
+        options:
+          - Requests influence scheduling
+          - CPU limits can cause throttling
+          - Memory limits can cause OOM kills
+          - Limits guarantee minimum capacity
+        correct: [A, B, C]
+        explanation: Requests reserve capacity; limits cap usage.
+        difficulty: FOUNDATION
+      - prompt: What does a PodDisruptionBudget protect against?
+        options:
+          - Voluntary disruption such as node drains
+          - Involuntary node failures
+          - Application bugs
+          - Container image vulnerabilities
+        correct: [A]
+        explanation: PDBs govern voluntary evictions. They do not prevent hardware failures or bugs.
+        difficulty: INTERMEDIATE
+      - prompt: Which practices distribute risk across failure domains?
+        options:
+          - Topology spread constraints across zones
+          - Anti-affinity for replicas
+          - Running all replicas on one large node
+          - Sufficient replica count to lose a zone
+        correct: [A, B, D]
+        explanation: Spreading replicas and sizing for zone loss protects availability. Concentration increases blast radius.
+        difficulty: INTERMEDIATE
+      - prompt: What should a well-behaved container do on SIGTERM?
+        options:
+          - Stop accepting new requests
+          - Finish in-flight requests within the grace period
+          - Exit immediately
+          - Release resources and close connections
+        correct: [A, B, D]
+        explanation: Graceful shutdown drains traffic and releases resources. Immediate exit causes failed requests during rollouts.
+        difficulty: FOUNDATION
+
+  - code: RELEASE
+    version: "1.2"
+    title: Release & Change Management Certified
+    description: >-
+      Risk-tiered change management, evidence, rollback and post-implementation review.
+    moduleCode: release-management
+    passScore: 80
+    durationMinutes: 20
+    validMonths: 12
+    lifecycleStatus: ACTIVE
+    effectiveFrom: "2026-02-01"
+    sortOrder: 8
+    questions:
+      - prompt: Which changes are typically normal changes requiring approval?
+        options:
+          - A production database schema migration
+          - A new production service
+          - A security-sensitive permission change
+          - A repeatable documentation-only update
+        correct: [A, B, C]
+        explanation: Schema, new services and permissions carry material risk. Repeatable low-risk changes follow the standard path.
+        difficulty: FOUNDATION
+      - prompt: Which factors should raise the risk tier of a change?
+        options:
+          - Irreversible data changes
+          - Large blast radius
+          - Security-sensitive permissions
+          - A tested rollback plan
+        correct: [A, B, C]
+        explanation: Irreversibility, impact and security increase risk. A tested rollback reduces it.
+        difficulty: INTERMEDIATE
+      - prompt: Which items belong in a minimum release evidence pack?
+        options:
+          - Change description and linked work item
+          - Risk tier and approvals
+          - Test and security scan results
+          - Rollback plan and verification steps
+        correct: [A, B, C, D]
+        explanation: All four are core evidence for reconstructing and verifying the change.
+        difficulty: FOUNDATION
+      - prompt: Which requirements apply to an emergency change?
+        options:
+          - It is used to restore service during an incident
+          - Evidence is recorded even if approval is retrospective
+          - It bypasses post-implementation review
+          - An owner is accountable for follow-up actions
+        correct: [A, B, D]
+        explanation: Emergency changes still require evidence, ownership and review.
+        difficulty: INTERMEDIATE
+      - prompt: What makes a rollback plan credible?
+        options:
+          - It is tested, not just documented
+          - It has a named owner and decision point
+          - It accounts for data and schema changes
+          - It assumes the release will not need rollback
+        correct: [A, B, C]
+        explanation: Tested rollback with ownership and data coverage is credible. Assuming it away is not a plan.
+        difficulty: INTERMEDIATE
+      - prompt: What is the purpose of a post-implementation review?
+        options:
+          - Compare intended and actual outcomes
+          - Assess whether the risk assessment was accurate
+          - Identify concrete improvements to systems or process
+          - Assign blame to individuals
+        correct: [A, B, C]
+        explanation: PIR improves the system. Blame suppresses the information needed to learn.
+        difficulty: FOUNDATION
+      - prompt: Which delivery metrics are useful for change management?
+        options:
+          - Change failure rate
+          - Rollback frequency
+          - Time to restore service
+          - Number of meetings held
+        correct: [A, B, C]
+        explanation: Failure rate, rollbacks and restore time measure outcomes. Meeting count does not.
+        difficulty: INTERMEDIATE
+
+  - code: RELEASE
+    version: "1.1"
+    title: Release & Change Management Certified
+    description: >-
+      Previous version of the release certification, retired when version 1.2 took effect.
+    moduleCode: release-management
+    passScore: 80
+    durationMinutes: 20
+    validMonths: 12
+    lifecycleStatus: RETIRED
+    effectiveFrom: "2024-06-01"
+    retiredAt: "2026-02-01"
+    sortOrder: 9
+    questions: []

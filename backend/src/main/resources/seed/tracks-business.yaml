@@ -1,0 +1,747 @@
+tracks:
+  - code: business
+    name: Business Knowledge
+    tagline: The commercial logic behind the balance sheet
+    description: >-
+      Risk frameworks, product economics and the language of Treasury — curated with our
+      internal subject-matter experts and paired with short knowledge checks.
+    accent: gold
+    icon: landmark
+    sortOrder: 1
+    modules:
+      - code: irrbb
+        title: IRRBB — Interest Rate Risk in the Banking Book
+        level: Core
+        estimatedMinutes: 95
+        summary: How rate moves reshape earnings and economic value, how ALM teams measure and govern the exposure, and how behaviour and hedging change the answer.
+        description: >-
+          Interest Rate Risk in the Banking Book is the risk that rate moves damage net interest
+          income or the economic value of equity. This module connects the regulatory lens with the
+          decisions made on the desk, using our internal video series as the starting point.
+        outcomes:
+          - Explain the three IRRBB transmission channels with balance-sheet examples
+          - Contrast EVE and NII sensitivity and when each one drives a decision
+          - Read a repricing gap and question a hedge proposal
+          - Challenge behavioural assumptions for NMDs and prepayments
+          - Apply the supervisory shock set and a limit and escalation framework
+          - Know the limits, escalation paths and model governance expectations
+        videos:
+          - title: "IRRBB in 12 minutes: the ALM lens"
+            url: https://learning.treasury.internal/watch/irrbb-alm-lens
+            speaker: Mei Lin · Head of Treasury Risk
+            duration: 12 min
+            summary: A fast walkthrough of the IRRBB mandate, EVE and NII, and how limits connect to the balance sheet.
+          - title: "Hedging the banking book: a desk perspective"
+            url: https://learning.treasury.internal/watch/hedging-banking-book
+            speaker: Daniel Okafor · Rates Structuring
+            duration: 18 min
+            summary: Swaps, caps and the trade-off between protecting earnings and protecting value.
+          - title: "Regulatory expectations for IRRBB"
+            url: https://learning.treasury.internal/watch/irrbb-supervisory-view
+            speaker: Priya Raman · Market Risk
+            duration: 15 min
+            summary: What supervisors look for in IRRBB frameworks, from outlier tests to independent validation.
+        lessons:
+          - title: Why IRRBB is a board-level topic
+            subtitle: The balance sheet is a rate position
+            estimatedMinutes: 12
+            contentMd: |
+              ## Every balance sheet carries a rate view
+
+              A bank borrows short and lends long. That maturity transformation creates margin — and
+              creates interest rate risk. IRRBB is the risk that movements in interest rates damage
+              either **net interest income (NII)** or the **economic value of equity (EVE)**.
+
+              > IRRBB is not a trading risk. It is the structural risk embedded in the core banking book.
+
+              ### Three transmission channels
+
+              - **Repricing risk** — assets and liabilities reprice at different times. A five-year fixed
+                loan funded by three-month deposits is the classic example.
+              - **Basis risk** — two floating rates move by different amounts. Prime-linked loans funded
+                by SOFR deposits can compress margin even when the policy rate is unchanged.
+              - **Option risk** — customers exercise embedded options. Mortgage prepayments accelerate
+                when rates fall; non-maturity deposits can migrate when rates rise.
+
+              ### Why the board cares
+
+              NII is the largest revenue line for most banks. A 100bp shock can move annual NII by
+              several percent, and EVE by a double-digit percentage in outlier cases. Limits, hedging
+              and capital planning all depend on a shared, governed view of that exposure.
+
+              ### What good looks like
+
+              Strong IRRBB management combines a **measurement** layer (repricing gaps, EVE, NII), a
+              **governance** layer (limits, escalation, independent validation) and a **hedging** layer
+              that is explicit about what is being protected.
+            keyTakeaways:
+              - IRRBB covers repricing, basis and option risk in the banking book.
+              - NII and EVE are different lenses on the same balance sheet.
+              - Governance matters as much as the model — limits, escalation and validation.
+            video:
+              title: "IRRBB in 12 minutes: the ALM lens"
+              url: https://learning.treasury.internal/watch/irrbb-alm-lens
+              speaker: Mei Lin · Head of Treasury Risk
+              summary: A fast walkthrough of the IRRBB mandate, EVE and NII, and how limits connect to the balance sheet.
+            practice:
+              - prompt: Which of the following are IRRBB transmission channels?
+                options:
+                  - Repricing risk from mismatched asset and liability tenors
+                  - Basis risk from imperfectly correlated floating indices
+                  - Option risk from customer prepayment or deposit migration
+                  - Settlement risk from a counterparty failing to deliver cash today
+                correct: [A, B, C]
+                explanation: Repricing, basis and option risk are the three channels. Settlement risk belongs to counterparty credit risk.
+                difficulty: FOUNDATION
+              - prompt: A bank funds five-year fixed-rate mortgages with three-month deposits. Which statement is correct?
+                options:
+                  - The bank is exposed to repricing risk if short rates rise
+                  - The position is immune to rate moves because both legs are floating
+                  - The exposure only affects EVE and never NII
+                  - Basis risk is the primary channel here
+                correct: [A]
+                explanation: Fixed long assets funded by short floating liabilities create repricing risk. Rising short rates compress NII and can reduce EVE.
+                difficulty: FOUNDATION
+              - prompt: Select the statements that explain why IRRBB is a board-level topic.
+                options:
+                  - NII is a major revenue line and is sensitive to rate shocks
+                  - EVE can move materially under large rate shocks
+                  - IRRBB limits interact with capital and liquidity planning
+                  - IRRBB only concerns the trading book
+                correct: [A, B, C]
+                explanation: IRRBB is structural and affects earnings, economic value and capital planning. It is explicitly not a trading-book issue.
+                difficulty: INTERMEDIATE
+
+          - title: "EVE and NII: two lenses, one balance sheet"
+            subtitle: Value protection versus earnings protection
+            estimatedMinutes: 18
+            contentMd: |
+              ## Two questions, two horizons
+
+              - **NII sensitivity** asks: *how much does net interest income change over the next
+                12 months if rates move?* It is a short-horizon earnings lens.
+              - **EVE sensitivity** asks: *what happens to the present value of all future cash flows if
+                rates move?* It is a long-horizon economic value lens.
+
+              Neither lens is "more correct". They answer different questions and can point in opposite
+              directions.
+
+              ### A simple example
+
+              Suppose the bank holds a long-dated fixed-rate asset funded by short deposits. If rates
+              rise:
+
+              - NII may improve as deposits reprice with a lag, at least for a while.
+              - EVE falls, because the fixed asset is worth less in present-value terms.
+
+              A hedge that protects EVE (a long-duration receive-fixed swap) can reduce near-term NII.
+              That trade-off belongs in the ALM committee, not only in the risk model.
+
+              ### Assumptions are the model
+
+              EVE depends heavily on the terminal value treatment, the discount curve and the
+              behavioural profile of non-maturity deposits. NII depends on repricing lags, volume
+              assumptions and the deposit pass-through rate. Document them, challenge them, and test
+              sensitivity to them.
+
+              ### Governance anchor
+
+              Limits should map to the lens that matters for the decision: earnings-at-risk limits for
+              budgeting and dividend planning, EVE limits for capital and strategic positioning.
+            keyTakeaways:
+              - NII is a 12-month earnings lens; EVE is a long-horizon value lens.
+              - The two can move in opposite directions — the trade-off is a management decision.
+              - Behavioural assumptions, not formulas, drive most of the result.
+            video:
+              title: "Hedging the banking book: a desk perspective"
+              url: https://learning.treasury.internal/watch/hedging-banking-book
+              speaker: Daniel Okafor · Rates Structuring
+              summary: Swaps, caps and the trade-off between protecting earnings and protecting value.
+            practice:
+              - prompt: Which statements about NII and EVE are correct?
+                options:
+                  - NII sensitivity typically looks at a 12-month horizon
+                  - EVE measures the present value impact on the economic value of equity
+                  - NII and EVE always move in the same direction for a given rate shock
+                  - A receive-fixed swap can protect EVE while dampening near-term NII
+                correct: [A, B, D]
+                explanation: The lenses have different horizons and can diverge. A long-duration receive-fixed hedge protects value but may cost earnings.
+                difficulty: INTERMEDIATE
+              - prompt: Which assumptions have the largest influence on EVE for a retail bank?
+                options:
+                  - Behavioural duration of non-maturity deposits
+                  - Deposit pass-through and repricing lags
+                  - The treatment of the terminal value
+                  - The colour palette used in the risk report
+                correct: [A, B, C]
+                explanation: NMD behaviour, pass-through and terminal value treatment are core modelling judgements. Reporting design is not a modelling assumption.
+                difficulty: INTERMEDIATE
+              - prompt: The ALM committee wants to protect economic value against falling rates. Which hedge is most consistent with that objective?
+                options:
+                  - Pay-fixed interest rate swap with a long tenor
+                  - Receive-fixed interest rate swap with a long tenor
+                  - A short-dated pay-fixed swap
+                  - Selling fixed-rate bonds from the investment portfolio
+                correct: [B]
+                explanation: Falling rates hurt EVE when assets are fixed-rate and long. Receive-fixed swaps gain when rates fall, offsetting the loss.
+                difficulty: ADVANCED
+
+          - title: Reading a repricing gap
+            subtitle: From gap buckets to decisions
+            estimatedMinutes: 20
+            contentMd: |
+              ## The gap is a schedule, not a number
+
+              A repricing gap places assets and liabilities into time buckets according to when their
+              interest rate resets. The **period gap** is assets minus liabilities in a bucket. The
+              **cumulative gap** adds buckets up to a horizon.
+
+              | Bucket | Assets | Liabilities | Period gap |
+              | --- | --- | --- | --- |
+              | 0–3 months | 420 | 610 | −190 |
+              | 3–12 months | 260 | 180 | +80 |
+              | 1–5 years | 380 | 140 | +240 |
+
+              A negative short-end gap means the bank is **liability-sensitive**: short rates rising
+              hurt NII in the near term. The cumulative gap then flips positive, so the exposure
+              changes sign over time.
+
+              ### From gap to P&L
+
+              A rough earnings sensitivity is:
+
+              `ΔNII ≈ gap × Δrate`
+
+              A cumulative gap of −190 on a 100bp parallel shock implies roughly −1.9 in NII, before
+              behavioural offsets. Treat this as a directional check, not a forecast.
+
+              ### Where gaps mislead
+
+              - Non-maturity deposits have no contractual repricing date; assigning them to overnight
+                buckets overstates short-end sensitivity.
+              - Fixed-rate assets with embedded options need behavioural, not contractual, cash flows.
+              - A single parallel shock hides curve twists and basis moves.
+
+              Use the gap to explain the story, then use EVE and NII simulation to size the risk.
+            keyTakeaways:
+              - Period and cumulative gaps tell different stories.
+              - Liability-sensitive at the short end means rising short rates hurt NII.
+              - Gap analysis is a communication tool; scenario simulation sizes the risk.
+            practice:
+              - prompt: A bank has a cumulative gap of −190 for the 0–12 month bucket. Which statement is most accurate?
+                options:
+                  - Rising short-term rates are likely to reduce NII, all else equal
+                  - Falling short-term rates are likely to reduce NII, all else equal
+                  - The bank is asset-sensitive at the short end
+                  - The gap guarantees a loss if rates rise
+                correct: [A]
+                explanation: A negative cumulative gap means more liabilities than assets reprice in the window, so higher short rates compress NII.
+                difficulty: INTERMEDIATE
+              - prompt: Which modelling choices can materially change a repricing gap?
+                options:
+                  - Behavioural assumptions for non-maturity deposits
+                  - Prepayment assumptions on fixed-rate mortgages
+                  - Bucketing methodology and horizon cut-offs
+                  - The number of decimal places in the report
+                correct: [A, B, C]
+                explanation: Behavioural assumptions and bucketing choices drive the gap. Formatting does not.
+                difficulty: FOUNDATION
+              - prompt: Which statements about gap analysis are correct?
+                options:
+                  - Gap analysis is useful for explaining directional exposure to committees
+                  - A parallel shock assumption hides curve and basis risk
+                  - Gap analysis replaces EVE and NII simulation for limit setting
+                  - Behavioural cash flows can differ significantly from contractual cash flows
+                correct: [A, B, D]
+                explanation: Gap is a communication and directional tool. Simulation remains necessary for sizing and limit setting.
+                difficulty: INTERMEDIATE
+
+          - title: "Behavioural assumptions: where IRRBB really lives"
+            subtitle: NMDs, prepayments and pass-through
+            estimatedMinutes: 20
+            contentMd: |
+              ## Contracts end, behaviour does not
+
+              Regulatory cash flows are contractual. Banking-book cash flows are behavioural. The gap
+              between the two is where most IRRBB model risk sits — and where a plausible-looking
+              number can hide a very large exposure.
+
+              ### Non-maturity deposits (NMDs)
+
+              Current accounts and savings deposits have no contractual maturity, yet they are the
+              cheapest and stickiest funding a bank has. ALM teams split them into:
+
+              - **Core balances** — stable through the cycle, modelled with a long behavioural life.
+              - **Volatile balances** — rate-sensitive or seasonal, modelled as short-dated.
+
+              Two parameters dominate the result:
+
+              - **Behavioural life / replicating portfolio** — how long core balances are assumed to
+                reprice. A 5-year behavioural life turns an overnight liability into a long funding
+                source and changes the EVE sign.
+              - **Pass-through beta and lag** — the share of a policy-rate move passed to depositors,
+                and how quickly. A beta of 0.6 with a 3-month lag protects near-term NII but leaves
+                the bank exposed if rates stay high.
+
+              > A higher pass-through beta lowers NII sensitivity but raises funding cost.
+              > There is no free assumption — only a defensible one.
+
+              ### Prepayment and option risk
+
+              Fixed-rate mortgages and some corporate loans contain a borrower option. When rates
+              fall, prepayments accelerate and the bank loses its high-yielding asset exactly when
+              reinvestment yields are low. Model this with:
+
+              - **CPR / PSA-style curves** calibrated to historical refinancing behaviour;
+              - **rate incentive** — how far the contract rate sits above the refinancing rate;
+              - **burnout** — the pool of borrowers who will refinance has already gone.
+
+              Ignoring prepayment convexity systematically understates EVE loss in falling-rate
+              scenarios.
+
+              ### Making assumptions defensible
+
+              1. **Document** each assumption with owner, evidence and review date.
+              2. **Backtest** predicted versus realised NMD balances and prepayment speeds.
+              3. **Run sensitivity** — move beta by ±0.1 and behavioural life by ±1 year; if the
+                 conclusion flips, the decision needs more evidence, not more decimal places.
+              4. **Independent validation** challenges inputs, not only formulas.
+
+              Assumptions are not a modelling detail. In IRRBB they *are* the model.
+            keyTakeaways:
+              - NMD core/volatile splits and behavioural life drive EVE far more than the discount formula.
+              - Pass-through beta and lag trade near-term NII protection against funding cost.
+              - Prepayment convexity must be modelled explicitly for fixed-rate lending.
+              - Assumptions need owners, backtests and sensitivity tests to be defensible.
+            video:
+              title: "Regulatory expectations for IRRBB"
+              url: https://learning.treasury.internal/watch/irrbb-supervisory-view
+              speaker: Priya Raman · Market Risk
+              summary: What supervisors look for in IRRBB frameworks, from outlier tests to independent validation.
+            practice:
+              - prompt: Which assumptions most directly change EVE for a retail bank?
+                options:
+                  - The behavioural life assigned to core non-maturity deposits
+                  - Mortgage prepayment speeds under falling rates
+                  - The discount curve used for terminal value
+                  - The colour scheme of the ALCO dashboard
+                correct: [A, B, C]
+                explanation: NMD behavioural life, prepayment behaviour and discounting all change EVE materially. Presentation choices do not.
+                difficulty: INTERMEDIATE
+              - prompt: A bank raises its deposit pass-through beta from 0.4 to 0.7. What is the most likely effect?
+                options:
+                  - NII sensitivity to rate moves falls, but funding cost rises
+                  - NII sensitivity rises and funding cost falls
+                  - EVE is unaffected because deposits are non-maturity
+                  - The change has no P&L impact until deposits mature
+                correct: [A]
+                explanation: Higher pass-through means deposit costs follow market rates faster, reducing margin sensitivity but raising the cost of funding.
+                difficulty: ADVANCED
+              - prompt: Which practices make behavioural assumptions more defensible in a validation review?
+                options:
+                  - Backtesting predicted versus realised NMD balances
+                  - Documenting assumption owners and review dates
+                  - Running sensitivity of EVE to behavioural life and beta
+                  - Removing sensitivity analysis to keep the report simple
+                correct: [A, B, C]
+                explanation: Evidence, ownership and sensitivity are exactly what independent validation expects.
+                difficulty: FOUNDATION
+
+          - title: "Governing IRRBB: scenarios, limits and hedging"
+            subtitle: Turning measurement into decisions
+            estimatedMinutes: 22
+            contentMd: |
+              ## The supervisory lens
+
+              The Basel IRRBB standard is not a single number to report. It is a framework: identify,
+              measure, monitor, manage and disclose. Supervisors typically require six standardised
+              rate shocks applied to the current balance sheet:
+
+              | Scenario | Shape |
+              | --- | --- |
+              | Parallel up | All tenors +200bp (currency-dependent) |
+              | Parallel down | All tenors −200bp, floored where needed |
+              | Steepener | Short rates down, long rates up |
+              | Flattener | Short rates up, long rates down |
+              | Short-rate up | Short tenors up sharply, long end muted |
+              | Short-rate down | Short tenors down sharply, long end muted |
+
+              Two outlier tests usually follow:
+
+              - **ΔEVE** beyond a share of Tier 1 capital (commonly 15%) flags a potentially
+                excessive structural exposure.
+              - **ΔNII** beyond a share of projected NII (commonly 5%) does the same for earnings.
+
+              ### From outlier tests to a limit framework
+
+              A sound framework uses several complementary limits:
+
+              - **EVE limits** by currency and in aggregate, expressed in capital terms;
+              - **NII-at-risk limits** for the budgeting horizon;
+              - **Gap and basis limits** as early-warning triggers;
+              - **Hedge effectiveness and stop-loss triggers** so that protection is not itself a
+                source of surprise.
+
+              Limits need owners, escalation paths and a documented consequence when breached.
+              A limit nobody escalates is a dashboard decoration.
+
+              ### Hedging the banking book
+
+              Typical instruments are interest rate swaps, caps and floors, and swaptions. Three
+              practical points decide whether a hedge helps or hurts:
+
+              1. **What are you protecting?** EVE and NII hedges pull in different directions.
+              2. **What is the accounting treatment?** Cash-flow or fair-value hedge accounting changes
+                 reported volatility and therefore behaviour.
+              3. **What happens in a stress?** Collateral calls, basis moves and counterparty limits can
+                 turn a good economic hedge into a liquidity event.
+
+              ### Governance rhythm
+
+              - ALCO reviews exposure, limit utilisation and hedge performance monthly.
+              - Model risk management validates assumptions and challenger models independently.
+              - Internal audit tests whether the framework operates as designed, not only whether it exists.
+              - Recovery and capital planning consume the same IRRBB numbers — one version of the truth.
+            keyTakeaways:
+              - Supervisors expect six standardised shocks plus EVE and NII outlier tests.
+              - A limit framework needs EVE, NII, gap and basis limits with owners and escalation.
+              - Hedging choices follow the objective — value or earnings — and the accounting treatment.
+              - One governed set of IRRBB numbers should feed ALCO, capital and recovery planning.
+            video:
+              title: "Hedging the banking book: a desk perspective"
+              url: https://learning.treasury.internal/watch/hedging-banking-book
+              speaker: Daniel Okafor · Rates Structuring
+              summary: Swaps, caps and the trade-off between protecting earnings and protecting value.
+            practice:
+              - prompt: Which scenarios are part of the standardised IRRBB supervisory shock set?
+                options:
+                  - Parallel up and parallel down
+                  - Steepener and flattener
+                  - Short-rate up and short-rate down
+                  - A currency crisis scenario with sovereign spread widening
+                correct: [A, B, C]
+                explanation: The six standardised shocks cover parallel, slope and short-rate movements. Sovereign spread scenarios belong to stress testing, not the IRRBB standard set.
+                difficulty: INTERMEDIATE
+              - prompt: An EVE outlier test is breached. What is the most appropriate next step?
+                options:
+                  - Escalate to ALCO with the driver analysis and proposed remediation
+                  - Ignore it because EVE is only an economic measure
+                  - Immediately sell the entire fixed-rate portfolio
+                  - Change the assumption until the breach disappears
+                correct: [A]
+                explanation: A breach requires analysis, escalation and a decision. Reacting mechanically or tuning assumptions to pass the test is exactly what supervisors penalise.
+                difficulty: ADVANCED
+              - prompt: Which statements about hedging the banking book are correct?
+                options:
+                  - The hedge design depends on whether the objective is EVE or NII protection
+                  - Hedge accounting treatment can change reported earnings volatility
+                  - Collateral and basis risk can create liquidity pressure in a stress
+                  - Any hedge that reduces EVE sensitivity is always optimal
+                correct: [A, B, C]
+                explanation: Objective, accounting and stress behaviour all matter. A hedge that minimises one metric can create other risks.
+                difficulty: INTERMEDIATE
+
+      - code: liquidity
+        title: Liquidity & Funding Risk
+        level: Core
+        estimatedMinutes: 40
+        summary: The survival constraint — how cash flows, HQLA and funding concentration determine whether a bank can meet its obligations.
+        description: >-
+          Profit is optional; liquidity is not. This module covers the LCR and NSFR lenses, the shape of
+          the funding stack and the early-warning signals that precede a stress event.
+        outcomes:
+          - Explain LCR and NSFR without looking at a formula sheet
+          - Identify the main drivers of funding concentration
+          - Describe how a contingency funding plan is triggered
+        videos:
+          - title: "Liquidity risk from the front line"
+            url: https://learning.treasury.internal/watch/liquidity-front-line
+            speaker: Sofia Alvarez · Liquidity Risk
+            duration: 16 min
+            summary: What actually happens to cash flows in a stress, and why buffers and funding mix both matter.
+          - title: "The funding stack explained"
+            url: https://learning.treasury.internal/watch/funding-stack
+            speaker: Elena Rossi · Treasury
+            duration: 14 min
+            summary: Deposits, wholesale funding and secured financing — cost, stability and concentration.
+        lessons:
+          - title: "Liquidity risk: the survival constraint"
+            subtitle: Cash out before cash in is a solvency event
+            estimatedMinutes: 16
+            contentMd: |
+              ## Liquidity is a timing problem
+
+              A bank can be solvent and still fail. If obligations fall due before cash arrives, the
+              institution cannot continue, regardless of the value of its assets.
+
+              ### Two regulatory lenses
+
+              - **LCR (Liquidity Coverage Ratio)** — high-quality liquid assets divided by net cash
+                outflows over a 30-day stress. It answers: *can we survive a short, severe run?*
+              - **NSFR (Net Stable Funding Ratio)** — available stable funding divided by required
+                stable funding. It answers: *is our funding structure stable over a year?*
+
+              ### What drives the buffer
+
+              HQLA is not just cash. It includes central bank reserves and high-quality government
+              bonds, subject to haircuts. The outflow side is behavioural: deposit segmentation,
+              drawdown assumptions on committed facilities and collateral calls all matter.
+
+              > Two banks can hold the same buffer and have very different survival odds, because the
+              > outflow assumptions differ.
+
+              ### Early-warning signals
+
+              Funding spreads widening, deposit outflows concentrated in one segment, collateral
+              availability tightening, and rising reliance on short-tenor wholesale funding. Each
+              should trigger a documented escalation, not a debate.
+            keyTakeaways:
+              - Liquidity failure is a timing failure, not necessarily an insolvency.
+              - LCR covers a 30-day stress; NSFR covers structural funding stability.
+              - Outflow assumptions and funding concentration drive real resilience.
+            video:
+              title: "Liquidity risk from the front line"
+              url: https://learning.treasury.internal/watch/liquidity-front-line
+              speaker: Sofia Alvarez · Liquidity Risk
+              summary: What actually happens to cash flows in a stress, and why buffers and funding mix both matter.
+            practice:
+              - prompt: Which statements about the LCR are correct?
+                options:
+                  - It compares high-quality liquid assets with net cash outflows over 30 days
+                  - It is designed to measure structural funding stability over one year
+                  - Outflow assumptions are behavioural and can materially change the ratio
+                  - Central bank reserves can count as high-quality liquid assets
+                correct: [A, C, D]
+                explanation: The LCR is a 30-day stress measure. Structural one-year stability is the NSFR.
+                difficulty: FOUNDATION
+              - prompt: Which conditions are typical liquidity early-warning indicators?
+                options:
+                  - Widening wholesale funding spreads
+                  - Deposit outflows concentrated in one customer segment
+                  - Rising reliance on very short-tenor funding
+                  - A fall in the bank's marketing spend
+                correct: [A, B, C]
+                explanation: Funding cost, concentration and tenor are core indicators. Marketing spend is not a liquidity signal.
+                difficulty: FOUNDATION
+              - prompt: A bank's LCR is comfortable but its NSFR is below the internal minimum. What is the most likely structural issue?
+                options:
+                  - Too much short-term wholesale funding relative to stable assets
+                  - Too many high-quality liquid assets
+                  - Insufficient intraday cash
+                  - Excessive long-term debt issuance
+                correct: [A]
+                explanation: NSFR penalises reliance on short-term funding for long-dated assets. Excess HQLA affects LCR, not NSFR directly.
+                difficulty: INTERMEDIATE
+
+          - title: Funding strategy and contingency planning
+            subtitle: Diversify before you need to
+            estimatedMinutes: 14
+            contentMd: |
+              ## The funding stack
+
+              Retail deposits are usually the cheapest and most stable funding. Wholesale unsecured
+              funding is sensitive to sentiment. Secured funding (repo, covered bonds) is stable while
+              collateral is accepted, but introduces collateral and margin-call risk.
+
+              ### Concentration is the hidden risk
+
+              A funding plan that looks diversified by instrument can still be concentrated by:
+
+              - **Investor** — the same asset manager holds several series.
+              - **Tenor** — a maturity wall in a single quarter.
+              - **Currency** — reliance on one cross-currency swap market.
+              - **Collateral** — one asset class accepted by the central bank and repo market.
+
+              ### The contingency funding plan (CFP)
+
+              A CFP is a playbook, not a document. It should define:
+
+              1. Early-warning triggers and who owns each one.
+              2. The escalation ladder and decision rights.
+              3. Pre-arranged funding capacity and collateral eligibility.
+              4. Communication plans for regulators, investors and counterparties.
+
+              ### Test it
+
+              Run the plan in a tabletop exercise. Confirm that collateral can be mobilised, that
+              legal entities can lend to each other, and that the first 24 hours have a named owner.
+            keyTakeaways:
+              - Concentration can hide inside apparently diversified funding.
+              - A CFP is a tested playbook with triggers and decision rights.
+              - Collateral mobility is as important as the size of the buffer.
+            video:
+              title: "The funding stack explained"
+              url: https://learning.treasury.internal/watch/funding-stack
+              speaker: Elena Rossi · Treasury
+              summary: Deposits, wholesale funding and secured financing — cost, stability and concentration.
+            practice:
+              - prompt: Which forms of concentration should a funding plan explicitly monitor?
+                options:
+                  - Investor concentration across debt series
+                  - Maturity walls within a single quarter
+                  - Reliance on one currency's cross-currency swap market
+                  - The number of pages in the CFP document
+                correct: [A, B, C]
+                explanation: Investor, tenor, currency and collateral concentration all matter. Document length does not.
+                difficulty: FOUNDATION
+              - prompt: Which elements make a contingency funding plan credible?
+                options:
+                  - Named owners for early-warning triggers
+                  - Pre-arranged collateral capacity and legal entity transferability
+                  - A tested escalation and communication protocol
+                  - A commitment never to use central bank facilities
+                correct: [A, B, C]
+                explanation: A CFP needs triggers, capacity and tested execution. Ruling out facilities reduces optionality.
+                difficulty: INTERMEDIATE
+
+      - code: stress-testing
+        title: Stress Testing
+        level: Advanced
+        estimatedMinutes: 35
+        summary: Using severe-but-plausible scenarios to challenge capital, liquidity and business plans.
+        description: >-
+          Stress testing is where risk appetite meets the balance sheet. This module covers scenario
+          design, the transmission into P&L and capital, and the governance that makes results
+          actionable.
+        outcomes:
+          - Design a severe-but-plausible scenario with a clear narrative
+          - Explain how satellite models translate scenarios into P&L and capital
+          - Distinguish capital stress from liquidity stress
+          - Describe what supervisory and internal use tests require
+        videos:
+          - title: "Building a stress scenario that means something"
+            url: https://learning.treasury.internal/watch/stress-scenario-design
+            speaker: Kenji Watanabe · Stress Testing
+            duration: 20 min
+            summary: From narrative to variables, and why reverse stress testing changes the conversation.
+          - title: "Stress testing in the capital planning cycle"
+            url: https://learning.treasury.internal/watch/stress-capital-cycle
+            speaker: Grace Kim · Finance
+            duration: 17 min
+            summary: How stress results feed buffers, dividend plans and risk appetite.
+        lessons:
+          - title: Stress testing as a decision tool
+            subtitle: Severity with a purpose
+            estimatedMinutes: 17
+            contentMd: |
+              ## Not a forecast
+
+              A stress scenario is deliberately severe and plausible. Its purpose is to reveal
+              vulnerabilities and test management actions, not to predict the future.
+
+              ### Scenario components
+
+              - **Narrative** — a coherent story linking the shock to the transmission channels.
+              - **Variables** — rates, spreads, GDP, unemployment, house prices, FX.
+              - **Severity** — calibrated to history, to risk appetite, or to a reverse stress point.
+              - **Horizon** — typically three years for capital, 30 days to 12 months for liquidity.
+
+              ### Capital versus liquidity stress
+
+              Capital stress asks whether losses erode buffers below requirements. Liquidity stress asks
+              whether cash outflows exhaust the buffer. The same scenario can be mild for one and severe
+              for the other.
+
+              ### Reverse stress testing
+
+              Work backwards: identify the scenario that makes the business model unviable. That
+              breakpoint is often more useful to the board than another incremental sensitivity.
+
+              ### Use test
+
+              A stress test that never changes a decision has failed the use test. Link results to
+              limits, recovery planning, capital distribution and risk appetite statements.
+            keyTakeaways:
+              - Stress scenarios are severe and plausible, not forecasts.
+              - Capital and liquidity stress answer different questions.
+              - Reverse stress testing finds the breakpoint of the business model.
+              - The use test is the real measure of quality.
+            video:
+              title: "Building a stress scenario that means something"
+              url: https://learning.treasury.internal/watch/stress-scenario-design
+              speaker: Kenji Watanabe · Stress Testing
+              summary: From narrative to variables, and why reverse stress testing changes the conversation.
+            practice:
+              - prompt: Which elements belong in a well-designed stress scenario?
+                options:
+                  - A coherent narrative linking the shock to transmission channels
+                  - A clear set of variables and a horizon
+                  - Severity calibrated to history, appetite or a reverse stress point
+                  - A single deterministic forecast of next year's P&L
+                correct: [A, B, C]
+                explanation: Scenarios need narrative, variables, calibration and horizon. They are not forecasts.
+                difficulty: FOUNDATION
+              - prompt: Which statements about reverse stress testing are correct?
+                options:
+                  - It starts from business model failure and works backwards
+                  - It can reveal vulnerabilities that standard scenarios miss
+                  - It replaces the need for going-concern capital planning
+                  - It is useful input to recovery planning
+                correct: [A, B, D]
+                explanation: Reverse stress testing identifies breakpoints and supports recovery planning, but does not replace ongoing capital planning.
+                difficulty: ADVANCED
+              - prompt: What does passing the use test require?
+                options:
+                  - Stress results inform limits, buffers or management actions
+                  - Results are discussed by the relevant committee
+                  - The model produces a large report
+                  - Scenarios are refreshed when the environment changes
+                correct: [A, B, D]
+                explanation: Use means decisions and governance, not report volume. Scenario refresh is part of staying relevant.
+                difficulty: INTERMEDIATE
+
+          - title: "From scenario to numbers: a practical workflow"
+            subtitle: Satellite models, P&L and balance sheet
+            estimatedMinutes: 18
+            contentMd: |
+              ## The projection chain
+
+              1. **Scenario variables** — rates, spreads, macro paths, volumes.
+              2. **Satellite models** — translate variables into defaults, prepayments, deposit balances,
+                 fee income and margins.
+              3. **Balance sheet projection** — assets, liabilities, risk-weighted assets.
+              4. **P&L and capital** — pre-provision profit, losses, capital ratios.
+              5. **Management actions** — levers that are credible under stress.
+
+              ### Where errors hide
+
+              - Double-counting the same macro driver in several satellite models.
+              - Assuming static balance sheets while stress implies deleveraging.
+              - Using management actions that would not be available in the stress.
+              - Ignoring second-order effects such as margin calls or funding cost spirals.
+
+              ### Governance
+
+              Document model ownership, assumptions and limitations. Independent review should
+              challenge both the scenario and the translation. Results need a clear owner in the
+              capital planning process.
+
+              ### Reporting
+
+              A good stress report answers three questions: what breaks, when does it break, and what
+              can we do about it? Everything else is supporting detail.
+            keyTakeaways:
+              - The scenario-to-capital chain has five linked stages.
+              - Static balance sheet assumptions are a common and dangerous simplification.
+              - Management actions must be credible under the stress itself.
+            practice:
+              - prompt: Which issues commonly distort stress projections?
+                options:
+                  - Double-counting a macro driver across satellite models
+                  - Assuming a static balance sheet under a severe stress
+                  - Relying on management actions that would be unavailable in the stress
+                  - Independent challenge of assumptions
+                correct: [A, B, C]
+                explanation: Double counting, static balances and unrealistic actions are classic distortions. Independent challenge improves quality.
+                difficulty: INTERMEDIATE
+              - prompt: A credible stress report should answer which questions?
+                options:
+                  - What breaks?
+                  - When does it break?
+                  - What can we do about it?
+                  - Which team owns the reporting template?
+                correct: [A, B, C]
+                explanation: The report must explain the vulnerability, timing and available actions. Template ownership is operational detail.
+                difficulty: FOUNDATION
+
+certifications: []

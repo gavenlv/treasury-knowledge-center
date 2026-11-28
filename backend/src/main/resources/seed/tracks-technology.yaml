@@ -1,0 +1,1054 @@
+tracks:
+  - code: technology
+    name: Technology
+    tagline: The tools behind the data and platform
+    description: >-
+      Practical, opinionated modules on the technologies our teams run in production — each paired
+      with immediate knowledge checks so you can test your mental model as you go.
+    accent: azure
+    icon: cpu
+    sortOrder: 2
+    modules:
+      - code: clickhouse
+        title: ClickHouse for Analytics
+        level: Intermediate
+        estimatedMinutes: 100
+        summary: How MergeTree actually stores data, the query patterns that keep latency low, and how to replicate, ingest and operate a cluster.
+        description: >-
+          ClickHouse is our analytical workhorse. This module builds a correct mental model of parts,
+          keys and merges, then turns it into a query-performance playbook, a replication and sharding
+          strategy, a streaming ingestion contract and a day-two operations runbook.
+        outcomes:
+          - Explain parts, partitions, sorting keys and the sparse primary index
+          - Choose an ORDER BY that supports real query patterns
+          - Diagnose slow queries with EXPLAIN and system tables
+          - Decide when projections or materialized views are worth it
+          - Design replication and sharding that match availability and scale goals
+          - Operate TTL, memory, quotas and backups without surprises
+        videos:
+          - title: "ClickHouse internals in one sitting"
+            url: https://learning.treasury.internal/watch/clickhouse-internals
+            speaker: Amara Bello · Analytics Engineering
+            duration: 22 min
+            summary: Parts, merges and the sparse index — why ClickHouse reads so little data.
+          - title: "Operating ClickHouse at scale"
+            url: https://learning.treasury.internal/watch/clickhouse-operations
+            speaker: Leo Martins · Streaming
+            duration: 19 min
+            summary: Replication, sharding, part hygiene and the operational knobs that matter.
+        lessons:
+          - title: The MergeTree mental model
+            subtitle: Immutable parts, background merges
+            estimatedMinutes: 20
+            contentMd: |
+              ## A table is a set of sorted parts
+
+              A ClickHouse MergeTree table stores data in **immutable parts**. Each insert creates a new
+              part. Background merges combine parts into larger sorted parts over time.
+
+              That single design decision explains most operational behaviour:
+
+              - Inserting one row at a time creates many tiny parts and stresses merges.
+              - `ORDER BY` defines the sort order inside every part and therefore the sparse primary
+                index.
+              - `PARTITION BY` is a coarse pruning tool, not a substitute for a good sort key.
+
+              ### The sparse primary index
+
+              The primary index does not hold every row. It holds one mark per granule (typically 8192
+              rows). A query uses the index to skip granules, then reads the selected columns for those
+              granules only.
+
+              Columnar storage means only referenced columns are read. Wide tables are cheap if queries
+              are narrow.
+
+              ### Choosing keys
+
+              - Put the columns used in frequent range filters and `GROUP BY` first in `ORDER BY`.
+              - Keep low-cardinality columns later in the key.
+              - Partition on a time unit only when you actually drop or scan by that unit.
+              - Avoid high-cardinality partition keys such as user IDs.
+
+              ### Denormalise deliberately
+
+              ClickHouse is not a transactional database. Wide, denormalised tables and dictionaries
+              often outperform repeated joins. Design for the query, not for the source schema.
+            keyTakeaways:
+              - MergeTree tables are collections of immutable, sorted parts.
+              - ORDER BY drives the sparse index and is the highest-leverage design choice.
+              - Partitioning is coarse pruning; it does not replace the sort key.
+              - Small, frequent inserts create part pressure — batch writes.
+            video:
+              title: "ClickHouse internals in one sitting"
+              url: https://learning.treasury.internal/watch/clickhouse-internals
+              speaker: Amara Bello · Analytics Engineering
+              summary: Parts, merges and the sparse index — why ClickHouse reads so little data.
+            practice:
+              - prompt: Which statements about ClickHouse MergeTree parts are correct?
+                options:
+                  - Each insert creates a new immutable part
+                  - Background merges combine parts into larger sorted parts
+                  - Updating a row rewrites the entire table immediately
+                  - Many tiny parts increase merge pressure
+                correct: [A, B, D]
+                explanation: Parts are immutable and merged asynchronously. Frequent small inserts create many parts and stress merges.
+                difficulty: FOUNDATION
+              - prompt: A dashboard filters on event_date and aggregates by merchant_id. Which ORDER BY is the best starting point?
+                options:
+                  - ORDER BY (event_date, merchant_id)
+                  - ORDER BY (merchant_id, event_date)
+                  - ORDER BY (random_id)
+                  - ORDER BY (payload_json)
+                correct: [A]
+                explanation: The leading key should match the range filter. event_date prunes broadly, then merchant_id supports aggregation within the range.
+                difficulty: INTERMEDIATE
+              - prompt: Which choices are appropriate for ClickHouse table design?
+                options:
+                  - Partition by month when old partitions are routinely dropped
+                  - Batch inserts to avoid many small parts
+                  - Use a high-cardinality user ID as the partition key
+                  - Denormalise when it removes repeated expensive joins
+                correct: [A, B, D]
+                explanation: Time-based partitioning supports retention, batching protects merges, and denormalisation is normal. High-cardinality partitions explode part counts.
+                difficulty: INTERMEDIATE
+
+          - title: Query performance playbook
+            subtitle: Read less, merge less, surprise less
+            estimatedMinutes: 18
+            contentMd: |
+              ## Start with the read pattern
+
+              Before tuning, answer: which columns are read, which filters prune, and how many rows
+              survive? Most ClickHouse performance problems are design problems, not knob problems.
+
+              ### Diagnose
+
+              - `EXPLAIN indexes = 1` shows whether the primary index and skip indexes are used.
+              - `system.query_log` gives elapsed time, read rows and memory for real queries.
+              - `system.parts` reveals part counts and merge pressure.
+
+              ### Four reliable levers
+
+              1. **Fix the ORDER BY** so common filters prune granules.
+              2. **Add skip indexes** for secondary predicates with high selectivity.
+              3. **Use projections** when a small set of queries repeatedly needs a different sort order.
+              4. **Use materialized views** for expensive pre-aggregation, and understand that they only
+                 see newly inserted data.
+
+              ### Operational hygiene
+
+              - Batch inserts; avoid one-row writes from applications.
+              - Use TTL for retention instead of manual deletes where possible.
+              - Monitor the number of active parts per partition.
+              - Do not use `SELECT *` on wide event tables.
+
+              ### When to step back
+
+              If a query needs repeated point lookups by a unique key, ClickHouse may be the wrong tool.
+              Choose the store for the access pattern, not the other way round.
+            keyTakeaways:
+              - Optimise the read pattern first; knobs come later.
+              - The ORDER BY is usually the highest-impact fix.
+              - Projections and materialized views trade storage and write cost for read speed.
+              - Point-lookup workloads may belong in another database.
+            practice:
+              - prompt: Which tools help diagnose a slow ClickHouse query?
+                options:
+                  - EXPLAIN indexes = 1
+                  - system.query_log
+                  - system.parts to inspect part counts
+                  - Increasing max_threads without reading the plan
+                correct: [A, B, C]
+                explanation: Inspect pruning, historical execution and part hygiene first. Blindly raising threads rarely fixes a design problem.
+                difficulty: INTERMEDIATE
+              - prompt: Which statements about materialized views in ClickHouse are correct?
+                options:
+                  - They transform data as it is inserted into the source table
+                  - They typically require a target table that stores the result
+                  - They automatically backfill historical data on creation
+                  - They can speed up repeated aggregations
+                correct: [A, B, D]
+                explanation: Materialized views process new inserts and write to a target table. Historical backfill must be handled explicitly.
+                difficulty: ADVANCED
+              - prompt: Which patterns indicate ClickHouse is a poor fit?
+                options:
+                  - Frequent single-row updates by primary key
+                  - Heavy transactional multi-statement workloads
+                  - Large scans and aggregations over event data
+                  - Repeated point lookups of one user record at a time
+                correct: [A, B, D]
+                explanation: ClickHouse is built for analytical scans. Transactional updates and point lookups belong in an OLTP store.
+                difficulty: INTERMEDIATE
+
+          - title: Replication, sharding and consistency
+            subtitle: Scale out without lying to yourself
+            estimatedMinutes: 22
+            contentMd: |
+              ## Two different problems
+
+              **Replication** protects availability and read throughput. **Sharding** protects you from
+              a dataset that no longer fits on one node. They solve different problems and are often
+              deployed together — but they are not the same strategy.
+
+              ### Replication with ReplicatedMergeTree
+
+              - Each shard has a **replica set**; replicas coordinate through ClickHouse Keeper (or
+                ZooKeeper) and a shared table path.
+              - Inserts can go to any replica; one replica becomes the leader and coordinates the part
+                across the set.
+              - Reads are eventually consistent by default: a read may run before another replica has
+                fetched the new part. Use `select_sequential_consistency = 1` when a read must see its
+                own write, accepting extra latency.
+
+              ### Sharding
+
+              - A **Distributed** table fans queries out to shards and merges results.
+              - `sharding_key` decides where rows land. Choose a key with enough spread: `cityHash64(user_id)`.
+              - `GLOBAL IN` and `GLOBAL JOIN` avoid the classic "each shard joins locally" mistake.
+              - Shard keys cannot be changed without rewriting data — model them early.
+
+              ### Consistency trade-offs you should name
+
+              | Concern | Mechanism | Cost |
+              | --- | --- | --- |
+              | Replica lag | sequential consistency | read latency |
+              | Distributed aggregation | `GLOBAL` subqueries | network and memory |
+              | Deduplication on retry | `insert_deduplication_token` | client discipline |
+              | Cross-shard joins | denormalisation or dictionaries | storage and refresh |
+
+              ### Operational rules of thumb
+
+              - Keep shards balanced; check `system.distributed_ddl_queue` and per-shard part counts.
+              - Alert on replication queue depth and absolute delay, not only on "replica is up".
+              - Test a single-replica failure and a shard failure — they fail differently.
+              - Do not shard a table before you have exhausted partitioning, TTL and codec tuning.
+            keyTakeaways:
+              - Replication and sharding solve availability and capacity respectively.
+              - Replicated tables are eventually consistent unless you opt into sequential consistency.
+              - Distributed queries need GLOBAL subqueries for correct cross-shard results.
+              - Shard keys are expensive to change — design them with the query pattern.
+            practice:
+              - prompt: Which statements about ReplicatedMergeTree are correct?
+                options:
+                  - Replicas coordinate through ClickHouse Keeper
+                  - Reads are eventually consistent unless sequential consistency is enabled
+                  - Every replica must have an identical shard key
+                  - Replication improves availability
+                correct: [A, B, D]
+                explanation: Keeper coordinates replicas, reads are eventually consistent by default, and replication improves availability. Shard keys apply to Distributed tables, not replica sets.
+                difficulty: INTERMEDIATE
+              - prompt: A distributed query joins a local table on each shard and returns wrong totals. What is the most likely cause?
+                options:
+                  - The join was not written as GLOBAL JOIN, so each shard joined only its local rows
+                  - The primary index is missing on the Distributed table
+                  - The cluster has too many replicas
+                  - Replication lag always corrupts joins
+                correct: [A]
+                explanation: Non-GLOBAL joins execute per shard against local data. GLOBAL JOIN ships the right-hand side to every shard before joining.
+                difficulty: ADVANCED
+              - prompt: Which signals should you alert on for a replicated cluster?
+                options:
+                  - Replication queue depth and absolute replication delay
+                  - Per-shard active part counts and disk usage
+                  - Distributed DDL queue growth
+                  - Number of queries per user per hour only
+                correct: [A, B, C]
+                explanation: Queue depth, delay, part counts and DDL queue growth are leading indicators of replica or shard trouble.
+                difficulty: FOUNDATION
+
+          - title: Ingestion at scale and materialized views
+            subtitle: Batching, deduplication and pre-aggregation
+            estimatedMinutes: 20
+            contentMd: |
+              ## Insert throughput is a design decision
+
+              ClickHouse is happiest with **few, large inserts**. Every insert creates at least one part;
+              thousands of tiny parts trigger merges, saturate I/O and slow queries.
+
+              ### The ingestion contract
+
+              - **Batch on the client or in a buffer table.** Target 10k–100k rows per insert.
+              - **Use async inserts** (`async_insert = 1`) for many small producers; ClickHouse buffers
+                and flushes server-side.
+              - **Make retries safe.** Pass `insert_deduplication_token` so repeated delivery does not
+                duplicate rows in a replicated table.
+              - **Send the same schema.** Avoid mixed column sets and nullable surprises across producers.
+
+              ### A typical pipeline
+
+              ```text
+              application -> Kafka -> Kafka table engine -> materialized view -> MergeTree target
+              ```
+
+              The view transforms and enriches each new block; the MergeTree target stores the result
+              with the right ORDER BY and TTL.
+
+              ### Materialized views, honestly
+
+              - They fire on **new inserts only** — creating one does not backfill history.
+              - Backfill with `INSERT INTO target SELECT ...` or a scheduled job.
+              - Keep the target table's ORDER BY aligned with the aggregation queries it must serve.
+              - `AggregatingMergeTree` + `-State`/`-Merge` combinators store partial aggregates cheaply.
+              - Refreshable materialized views exist for periodic recomputation, but they are a
+                different tool with different semantics.
+
+              ### Data quality guardrails
+
+              - Validate schema and nullability at the producer boundary, not in dashboards.
+              - Track rejected rows explicitly; do not silently drop bad events.
+              - Monitor `system.parts`, `system.mutations` and `system.asynchronous_metrics`.
+              - Reconcile row counts between Kafka offsets and the target table daily.
+            keyTakeaways:
+              - Batch writes and make retries idempotent with deduplication tokens.
+              - Kafka engine plus materialized view is the standard streaming pattern.
+              - Materialized views do not backfill history; plan an explicit backfill.
+              - Monitor parts, mutations and offsets — not only query latency.
+            practice:
+              - prompt: Which techniques reduce part pressure from high-frequency producers?
+                options:
+                  - Client-side batching into larger inserts
+                  - Server-side async inserts with a flush interval
+                  - One row per HTTP request with default settings
+                  - Buffering through Kafka before writing to ClickHouse
+                correct: [A, B, D]
+                explanation: Batching and buffering both reduce part creation. One row per request is the anti-pattern that causes it.
+                difficulty: FOUNDATION
+              - prompt: Which statements about materialized views are correct?
+                options:
+                  - They process blocks inserted into the source table
+                  - Creating one does not populate historical rows
+                  - AggregatingMergeTree with -State and -Merge supports partial aggregates
+                  - They can replace the need for an ORDER BY on the target table
+                correct: [A, B, C]
+                explanation: Materialized views transform new inserts, need explicit backfill, and aggregate states are merged at query time. The target table still needs a suitable ORDER BY.
+                difficulty: ADVANCED
+              - prompt: Retries after a network timeout are creating duplicate rows. What is the best fix?
+                options:
+                  - Send a stable insert_deduplication_token with each retried batch
+                  - Switch the table to ReplacingMergeTree without a version column
+                  - Add OPTIMIZE TABLE after every insert
+                  - Deduplicate in the dashboard query only
+                correct: [A]
+                explanation: Deduplication tokens make retried batches idempotent. Optimising after every insert is expensive, and dashboard-only dedupe leaves duplicate data everywhere else.
+                difficulty: INTERMEDIATE
+
+          - title: Operations, retention and cost control
+            subtitle: Keep the cluster boring
+            estimatedMinutes: 18
+            contentMd: |
+              ## Operate for the next year, not the next demo
+
+              Analytical clusters usually fail slowly: disks fill, parts multiply, merges fall behind,
+              and one team's ad-hoc query consumes the shared budget.
+
+              ### Retention with TTL
+
+              - Define TTL per table: `TTL event_date + INTERVAL 90 DAY DELETE`.
+              - Tier older data: `TTL event_date + INTERVAL 30 DAY TO VOLUME 'cold'`.
+              - Move very old data to object storage with `TO DISK`/`TO VOLUME` or tiered storage.
+              - TTL is asynchronous — monitor `system.parts` to confirm expirations actually run.
+
+              ### Disk, memory and merges
+
+              - Watch `system.parts` per partition and `system.merges` for long-running merges.
+              - Keep `max_bytes_before_external_group_by` and `..._order_by` set so large aggregations
+                spill to disk instead of triggering OOM kills.
+              - Use `max_memory_usage` and resource quotas per user or workload class.
+              - Review compression codecs (`ZSTD`, `Delta`, `DoubleDelta`) — storage cost is often
+                dominated by a handful of wide columns.
+
+              ### Query governance
+
+              - Separate interactive dashboards from batch ETL with resource quotas.
+              - Use `max_execution_time` and `max_result_rows` for user-facing endpoints.
+              - Turn on the query log and review the top consumers weekly.
+              - Limit `SELECT *` at the API layer; projections and views expose only needed columns.
+
+              ### Backup, upgrade and failure drills
+
+              - Back up with `BACKUP`/`RESTORE` to object storage; test restores, not just backups.
+              - Upgrade one replica at a time and watch replication delay before moving on.
+              - Run a replica-failure and a disk-full drill each quarter.
+              - Document the runbook: who pages, what they check, and how to pause ingestion safely.
+
+              A mature ClickHouse deployment is measured by boring weeks, not benchmark screenshots.
+            keyTakeaways:
+              - TTL and tiered storage control retention and storage cost.
+              - Memory limits and spilling prevent OOM kills on large aggregations.
+              - Resource quotas separate dashboards from ETL workloads.
+              - Backups, upgrades and failure drills are part of the operating model.
+            practice:
+              - prompt: Which levers reduce ClickHouse storage cost without dropping required data?
+                options:
+                  - TTL rules that expire or move data to cold volumes
+                  - Better compression codecs on wide columns
+                  - Increasing the number of small partitions
+                  - Tiered storage to object storage for rarely read data
+                correct: [A, B, D]
+                explanation: Retention, compression and tiering all reduce cost. More tiny partitions increase overhead.
+                difficulty: INTERMEDIATE
+              - prompt: A large GROUP BY query is being OOM-killed. Which settings help first?
+                options:
+                  - max_bytes_before_external_group_by so aggregation spills to disk
+                  - A per-user memory quota that matches the query profile
+                  - Disabling the query log to free memory
+                  - Increasing partitions to parallelise the read
+                correct: [A, B]
+                explanation: External aggregation and realistic quotas protect the node. The query log is not the memory driver, and more partitions do not fix memory.
+                difficulty: ADVANCED
+              - prompt: Which operational practices are expected for a production ClickHouse cluster?
+                options:
+                  - Testing restores from backups, not only taking backups
+                  - Rolling upgrades with replication-delay checks between replicas
+                  - Quarterly failure and disk-full drills
+                  - Deleting the runbook to encourage improvisation
+                correct: [A, B, C]
+                explanation: Restore tests, controlled rolling upgrades and drills are core operational hygiene.
+                difficulty: FOUNDATION
+
+      - code: flink
+        title: Apache Flink
+        level: Advanced
+        estimatedMinutes: 40
+        summary: Stateful streaming done correctly — checkpoints, event time and the failure semantics that keep pipelines honest.
+        description: >-
+          Flink rewards teams that understand state and time. This module covers checkpointing,
+          exactly-once delivery and the watermark mechanics behind correct streaming results.
+        outcomes:
+          - Explain checkpoints, savepoints and recovery behaviour
+          - Choose sink patterns that support exactly-once semantics
+          - Reason about watermarks, windows and late data
+        videos:
+          - title: "Flink state and checkpoints, visually"
+            url: https://learning.treasury.internal/watch/flink-state-checkpoints
+            speaker: Leo Martins · Streaming
+            duration: 21 min
+            summary: Barriers, state snapshots and what actually happens during recovery.
+          - title: "Event time without the folklore"
+            url: https://learning.treasury.internal/watch/flink-event-time
+            speaker: Amara Bello · Analytics Engineering
+            duration: 18 min
+            summary: Watermarks, allowed lateness and why late data needs a product decision.
+        lessons:
+          - title: "State, checkpoints and exactly-once"
+            subtitle: What survives a failure
+            estimatedMinutes: 20
+            contentMd: |
+              ## State is the hard part
+
+              A stateless stream processor can simply restart. A stateful one must restore the exact
+              state that corresponds to the source position it resumes from.
+
+              ### Checkpoints
+
+              Flink injects **checkpoint barriers** into the stream. When an operator has received the
+              barrier on all inputs, it snapshots its state. The checkpoint is complete when every sink
+              acknowledges it.
+
+              - **Checkpoint** — automatic, internal, used for failure recovery.
+              - **Savepoint** — triggered manually, portable, used for upgrades and migrations.
+
+              ### Exactly-once is end-to-end
+
+              Flink can guarantee exactly-once state updates with checkpointing. End-to-end exactly-once
+              also requires a sink that supports it:
+
+              - Two-phase-commit sinks (for example transactional Kafka producers).
+              - Idempotent upserts keyed by a deterministic key.
+              - A replayable source with committed offsets aligned to checkpoints.
+
+              ### Backpressure and checkpoint timeouts
+
+              If downstream cannot keep up, backpressure slows the whole pipeline and checkpoint
+              alignment can time out. Watch checkpoint duration and alignment time — they are often the
+              earliest signal of a capacity problem.
+
+              ### Upgrade safely
+
+              Take a savepoint, deploy the new job version, restore from the savepoint, verify output,
+              then decommission the old job.
+            keyTakeaways:
+              - Checkpoints snapshot state and source positions together.
+              - Exactly-once requires sink cooperation — idempotence or transactions.
+              - Checkpoint alignment time is a leading indicator of backpressure.
+              - Savepoints are the upgrade mechanism.
+            video:
+              title: "Flink state and checkpoints, visually"
+              url: https://learning.treasury.internal/watch/flink-state-checkpoints
+              speaker: Leo Martins · Streaming
+              summary: Barriers, state snapshots and what actually happens during recovery.
+            practice:
+              - prompt: Which statements about Flink checkpoints are correct?
+                options:
+                  - Barriers flow through the stream to align snapshots
+                  - A checkpoint is complete when every sink acknowledges it
+                  - Savepoints are taken automatically on every restart
+                  - Checkpoints enable recovery to a consistent state
+                correct: [A, B, D]
+                explanation: Checkpoints are automatic and barrier-aligned. Savepoints are manually triggered.
+                difficulty: INTERMEDIATE
+              - prompt: Which sink patterns support end-to-end exactly-once semantics?
+                options:
+                  - A two-phase-commit transactional sink
+                  - An idempotent upsert keyed by a deterministic key
+                  - A non-idempotent append sink with at-least-once retries
+                  - A replayable source whose offsets are committed with the checkpoint
+                correct: [A, B, D]
+                explanation: Transactions, idempotent writes and aligned replayable sources make exactly-once possible. Plain appends duplicate on retry.
+                difficulty: ADVANCED
+              - prompt: Checkpoint alignment time is steadily increasing. What should you investigate first?
+                options:
+                  - Backpressure from a slow downstream operator
+                  - A sink that cannot keep up with incoming volume
+                  - The font size used in dashboards
+                  - State size growth in keyed operators
+                correct: [A, B, D]
+                explanation: Alignment time rises when barriers cannot flow quickly. Backpressure, slow sinks and state growth are the usual causes.
+                difficulty: INTERMEDIATE
+
+          - title: "Event time, watermarks and late data"
+            subtitle: Time is a contract
+            estimatedMinutes: 18
+            contentMd: |
+              ## Two clocks
+
+              **Processing time** is when a record is handled. **Event time** is when the event actually
+              happened. Any pipeline that produces a business number should reason in event time.
+
+              ### Watermarks
+
+              A watermark is a claim: *no events earlier than this timestamp are expected*. It lets
+              window operators decide when to fire. Watermarks are generated from the stream itself and
+              must tolerate out-of-order events.
+
+              - Too aggressive — windows fire early and results are incomplete.
+              - Too conservative — results are late and state grows.
+
+              ### Late data
+
+              Decide explicitly what happens to events that arrive after the watermark:
+
+              1. **Drop** them — simplest, but silently loses data.
+              2. **Allowed lateness** — keep the window state open and emit updated results.
+              3. **Side output** — route late events to a separate stream for reconciliation.
+
+              That is a product decision about correctness, not just a Flink setting.
+
+              ### Windows
+
+              Tumbling and sliding windows are simple. Session windows capture bursts. Whatever you
+              choose, make the window semantics visible in the published metric so consumers can
+              interpret late revisions.
+
+              ### Verify
+
+              Test with deliberately out-of-order input. Assert both the emitted results and the late
+              data path. If no test produces late data, you have not tested the hard part.
+            keyTakeaways:
+              - Business metrics should use event time, not processing time.
+              - Watermark aggressiveness trades completeness against latency and state.
+              - Late-data handling is an explicit correctness choice.
+              - Test pipelines with out-of-order input.
+            practice:
+              - prompt: Which statements about watermarks are correct?
+                options:
+                  - They signal that no earlier events are expected
+                  - They allow window operators to decide when to fire
+                  - They guarantee no late events will ever arrive
+                  - Conservative watermarks can increase state size
+                correct: [A, B, D]
+                explanation: Watermarks are estimates, not guarantees. Very conservative watermarks delay firing and grow state.
+                difficulty: INTERMEDIATE
+              - prompt: Which are valid strategies for handling late events?
+                options:
+                  - Drop late events and accept incompleteness
+                  - Use allowed lateness and emit updated results
+                  - Route late events to a side output for reconciliation
+                  - Assume late events never occur
+                correct: [A, B, C]
+                explanation: Dropping, updating with allowed lateness, or side-output reconciliation are explicit strategies. Assuming away late data is not.
+                difficulty: FOUNDATION
+
+      - code: kubernetes
+        title: Kubernetes Operations
+        level: Intermediate
+        estimatedMinutes: 40
+        summary: Workload primitives, probes and the resilience patterns that keep production boring.
+        description: >-
+          Kubernetes gives you powerful primitives and plenty of ways to misuse them. This module
+          focuses on the operational decisions that determine whether a service survives a bad deploy
+          or a lost node.
+        outcomes:
+          - Choose the right workload primitive for a service
+          - Configure probes and resource requests without guesswork
+          - Design for rolling updates, disruption and zone failure
+        videos:
+          - title: "Kubernetes primitives we actually use"
+            url: https://learning.treasury.internal/watch/kubernetes-primitives
+            speaker: Nina Petrova · Platform SRE
+            duration: 24 min
+            summary: Deployments, StatefulSets, Jobs and the trade-offs behind each.
+          - title: "Resilience patterns in production"
+            url: https://learning.treasury.internal/watch/kubernetes-resilience
+            speaker: Samuel Adeyemi · Platform
+            duration: 20 min
+            summary: Anti-affinity, disruption budgets, graceful termination and what they protect against.
+        lessons:
+          - title: Workload primitives that matter
+            subtitle: Choose the contract, not the YAML
+            estimatedMinutes: 18
+            contentMd: |
+              ## Match the primitive to the lifecycle
+
+              - **Deployment** — stateless pods with interchangeable identity. Default choice for APIs.
+              - **StatefulSet** — stable network identity and ordered rollout for stateful systems.
+              - **DaemonSet** — one pod per node, for agents and node-level concerns.
+              - **Job / CronJob** — run to completion, with retries and deadlines.
+
+              ### Probes are contracts
+
+              - **Readiness** — should this pod receive traffic? Fail it and the pod is removed from the
+                Service endpoints.
+              - **Liveness** — is this process wedged? Fail it and the kubelet restarts the container.
+              - **Startup** — give slow-starting applications time before liveness begins.
+
+              Do not point liveness at a dependency. A database outage should not restart every pod.
+
+              ### Requests and limits
+
+              Requests drive scheduling and are the basis of QoS. Limits cap usage and can cause CPU
+              throttling or memory OOM kills.
+
+              - Set requests from observed usage, not aspiration.
+              - Be conservative with CPU limits for latency-sensitive services.
+              - Memory limits should reflect a safe peak, not the average.
+
+              ### Budgets
+
+              A PodDisruptionBudget limits voluntary disruption, such as node drains. It does not
+              protect against involuntary failures.
+            keyTakeaways:
+              - Pick the workload primitive based on identity and lifecycle.
+              - Liveness should test the process, not its dependencies.
+              - Requests determine scheduling; limits determine throttling and OOM behaviour.
+              - PDBs govern voluntary disruption only.
+            video:
+              title: "Kubernetes primitives we actually use"
+              url: https://learning.treasury.internal/watch/kubernetes-primitives
+              speaker: Nina Petrova · Platform SRE
+              summary: Deployments, StatefulSets, Jobs and the trade-offs behind each.
+            practice:
+              - prompt: Which statements about Kubernetes probes are correct?
+                options:
+                  - Failing readiness removes a pod from Service endpoints
+                  - Failing liveness triggers a container restart
+                  - A liveness probe should call every downstream dependency
+                  - Startup probes help applications with long initialisation
+                correct: [A, B, D]
+                explanation: Readiness gates traffic, liveness restarts, startup protects slow starts. Liveness should not fail when a dependency is down.
+                difficulty: FOUNDATION
+              - prompt: Which effects do resource requests and limits have?
+                options:
+                  - Requests influence scheduling decisions
+                  - CPU limits can cause throttling
+                  - Memory limits can result in OOM kills
+                  - Limits guarantee minimum CPU capacity
+                correct: [A, B, C]
+                explanation: Requests reserve capacity for scheduling. Limits cap usage. Guarantees come from requests, not limits.
+                difficulty: INTERMEDIATE
+              - prompt: When is a StatefulSet the right choice?
+                options:
+                  - The workload needs stable network identity and persistent volumes
+                  - The workload requires ordered, controlled rollout
+                  - The workload is a stateless HTTP API with interchangeable pods
+                  - The workload needs per-pod persistent storage
+                correct: [A, B, D]
+                explanation: StatefulSets provide identity, storage and ordering. Stateless APIs normally use Deployments.
+                difficulty: INTERMEDIATE
+
+          - title: Resilience by design
+            subtitle: Assume a node will disappear
+            estimatedMinutes: 18
+            contentMd: |
+              ## Spread the risk
+
+              A deployment with three replicas on one node is not highly available. Use:
+
+              - **Anti-affinity** or **topology spread constraints** to distribute pods across nodes and
+                zones.
+              - **Multiple replicas** sized so that the loss of one zone leaves enough capacity.
+              - **PodDisruptionBudgets** so that maintenance cannot take everything down at once.
+
+              ### Rolling updates
+
+              Set `maxUnavailable` and `maxSurge` deliberately. Use readiness probes so new pods only
+              receive traffic when they can serve it. Handle SIGTERM: drain connections, finish
+              in-flight requests and exit within the grace period.
+
+              ### Autoscaling
+
+              HPA scales on metrics, but it cannot fix a scheduling constraint or a slow start. Combine
+              it with realistic requests, a warm-up strategy and capacity headroom for sudden spikes.
+
+              ### Test the failure, not the YAML
+
+              - Drain a node during business hours.
+              - Kill a zone in a non-production environment.
+              - Deploy a bad version and confirm rollback.
+
+              A resilience pattern that has never been exercised is a hypothesis.
+            keyTakeaways:
+              - Replicas on the same node are not high availability.
+              - Anti-affinity and topology spread make failure domains real.
+              - Graceful termination is part of release quality.
+              - Exercise node drains and zone failures regularly.
+            practice:
+              - prompt: Which practices improve availability across failure domains?
+                options:
+                  - Topology spread constraints across zones
+                  - Anti-affinity rules for replicas
+                  - Running all replicas on the largest node
+                  - PodDisruptionBudgets for voluntary maintenance
+                correct: [A, B, D]
+                explanation: Spreading replicas and constraining disruption protect availability. Concentrating replicas increases blast radius.
+                difficulty: INTERMEDIATE
+              - prompt: What should an application do on SIGTERM?
+                options:
+                  - Stop accepting new requests
+                  - Finish in-flight requests within the grace period
+                  - Exit immediately without draining
+                  - Close connections and release resources
+                correct: [A, B, D]
+                explanation: Graceful shutdown drains traffic and releases resources. Immediate exit causes failed requests during rollouts.
+                difficulty: FOUNDATION
+
+      - code: superset
+        title: Superset & Dashboard Trust
+        level: Foundation
+        estimatedMinutes: 20
+        summary: Build dashboards people trust — semantic consistency, certified content and access control.
+        description: >-
+          A dashboard is a product. This short module covers the semantic layer choices, governance
+          signals and access controls that separate a trusted reporting estate from a collection of
+          screenshots.
+        outcomes:
+          - Choose between physical and virtual datasets deliberately
+          - Use certification and ownership to signal trust
+          - Apply row-level security without duplicating dashboards
+        videos:
+          - title: "Dashboards people trust"
+            url: https://learning.treasury.internal/watch/superset-trusted-dashboards
+            speaker: Wei Zhang · BI & Reporting
+            duration: 16 min
+            summary: Metrics, certification and the operational habits behind reliable reporting.
+        lessons:
+          - title: Semantic layer and dashboard governance
+            subtitle: One metric, one definition
+            estimatedMinutes: 16
+            contentMd: |
+              ## Start with the metric, not the chart
+
+              A dashboard is only as trustworthy as its definitions. Define metrics once, in a dataset
+              that is owned and versioned, and reuse them.
+
+              ### Physical versus virtual datasets
+
+              - **Physical** datasets map to a table or view and push work to the warehouse. Best for
+                high-volume, stable queries.
+              - **Virtual** datasets encapsulate SQL. Flexible, but easy to fork into inconsistent
+                definitions.
+
+              Prefer curated physical datasets or governed views for shared metrics.
+
+              ### Signals of trust
+
+              - A named owner for every dashboard.
+              - Certification status for production-grade content.
+              - A clear freshness indicator and refresh schedule.
+              - Links to source documentation and known limitations.
+
+              ### Access control
+
+              Row-level security belongs in the semantic layer, not in a copied dashboard per team.
+              Define roles, map them to filters, and test with a non-privileged account.
+
+              ### Performance
+
+              Use caching for stable dashboards, pre-aggregate expensive queries in the warehouse, and
+              avoid unbounded time ranges. A slow dashboard is often an unmodelled query.
+            keyTakeaways:
+              - Shared metrics need one governed definition.
+              - Certification and ownership are trust signals, not decoration.
+              - Row-level security should not require duplicated dashboards.
+              - Cache and pre-aggregate deliberately.
+            practice:
+              - prompt: Which practices improve trust in a Superset dashboard?
+                options:
+                  - A named owner and certification status
+                  - Shared metrics defined in a governed dataset
+                  - A separate dashboard copy for each team
+                  - A visible data freshness indicator
+                correct: [A, B, D]
+                explanation: Ownership, shared definitions and freshness build trust. Duplicated dashboards create divergence.
+                difficulty: FOUNDATION
+              - prompt: Which statements about row-level security are correct?
+                options:
+                  - It can be applied through dataset roles and filters
+                  - It avoids maintaining one dashboard per team
+                  - It should be tested with a non-privileged account
+                  - It is only a presentation-layer concern
+                correct: [A, B, C]
+                explanation: RLS is enforced through roles and filters and must be tested. It is a data-access control, not just presentation.
+                difficulty: INTERMEDIATE
+
+      - code: bigquery
+        title: BigQuery Cost-Aware Design
+        level: Intermediate
+        estimatedMinutes: 20
+        summary: Partitioning, clustering and slot economics for warehouses that stay fast without surprising the finance team.
+        description: >-
+          BigQuery makes scale easy and cost easy to lose. This module focuses on the physical design
+          choices that reduce bytes scanned and keep performance predictable.
+        outcomes:
+          - Choose partitioning and clustering keys from query patterns
+          - Explain on-demand versus slot-based pricing
+          - Use dry runs and metadata to validate cost before execution
+        videos:
+          - title: "BigQuery without bill shock"
+            url: https://learning.treasury.internal/watch/bigquery-cost-design
+            speaker: Wei Zhang · BI & Reporting
+            duration: 18 min
+            summary: The physical design decisions that dominate query cost.
+        lessons:
+          - title: Designing tables for cost and speed
+            subtitle: Bytes scanned is the budget
+            estimatedMinutes: 18
+            contentMd: |
+              ## Cost follows columns and partitions
+
+              BigQuery charges on-demand queries by bytes scanned. Two levers dominate:
+
+              1. **Partitioning** — typically by date. Filters on the partition column prune data.
+              2. **Clustering** — sorts data within partitions by up to four columns, improving block
+                 pruning for filters and aggregations.
+
+              `SELECT *` on a wide table is the most expensive habit in analytics.
+
+              ### Choose keys from real queries
+
+              - Partition on the column used in date filters and retention.
+              - Cluster on the columns used in frequent filters and joins.
+              - Avoid over-partitioning into tiny partitions.
+              - Check `INFORMATION_SCHEMA` for table sizes and partition metadata.
+
+              ### Pricing modes
+
+              - **On-demand** — pay per byte scanned, with a generous free tier per month.
+              - **Capacity / slots** — commit to compute capacity; cost becomes predictable but
+                utilisation matters.
+
+              ### Guardrails
+
+              - Dry-run queries before launching large jobs.
+              - Set custom cost controls and quotas per project.
+              - Use table expiration for staging data.
+              - Materialised views and BI Engine can reduce repeated scans for common dashboards.
+
+              ### Model once, reuse
+
+              Curated marts reduce both cost and definition drift. A well-modelled table is cheaper than
+              five teams scanning raw events differently.
+            keyTakeaways:
+              - Partitioning and clustering are the primary cost controls.
+              - Selecting fewer columns directly reduces bytes scanned.
+              - On-demand pricing rewards disciplined queries; slots reward utilisation.
+              - Dry runs and quotas prevent expensive surprises.
+            practice:
+              - prompt: Which practices reduce BigQuery on-demand query cost?
+                options:
+                  - Filtering on the partitioning column
+                  - Selecting only required columns
+                  - Clustering on frequent filter columns
+                  - Running SELECT * to simplify SQL
+                correct: [A, B, C]
+                explanation: Pruning and column selection reduce bytes scanned. SELECT * increases cost.
+                difficulty: FOUNDATION
+              - prompt: Which statements about BigQuery pricing and guardrails are correct?
+                options:
+                  - On-demand pricing bills by bytes scanned
+                  - Slot commitments make cost more predictable
+                  - Dry runs estimate bytes processed before execution
+                  - Partitioning has no effect on cost
+                correct: [A, B, C]
+                explanation: Partitioning is a major cost lever. The other statements describe pricing and validation correctly.
+                difficulty: INTERMEDIATE
+
+      - code: terraform
+        title: Terraform & Infrastructure as Code
+        level: Intermediate
+        estimatedMinutes: 20
+        summary: Safe change management for infrastructure — state, plans, modules and drift.
+        description: >-
+          Infrastructure as code only works when the change process is disciplined. This module covers
+          the mechanics and habits that keep terraform apply boring.
+        outcomes:
+          - Explain remote state and locking
+          - Review a plan for destructive changes
+          - Detect and manage drift
+          - Apply policy as code at the right stage
+        videos:
+          - title: "Terraform changes without the adrenaline"
+            url: https://learning.treasury.internal/watch/terraform-safe-changes
+            speaker: Samuel Adeyemi · Platform
+            duration: 17 min
+            summary: State, plans and the review habits that prevent outages.
+        lessons:
+          - title: Safe infrastructure as code
+            subtitle: Plan is the review artefact
+            estimatedMinutes: 18
+            contentMd: |
+              ## State is the source of truth
+
+              Terraform maps configuration to real resources through state. Store state remotely with
+              locking so concurrent runs cannot corrupt it, and treat state as sensitive.
+
+              ### The plan is the review artefact
+
+              Review the plan, not only the code diff. Look for:
+
+              - Resources marked for **replacement** or **destroy**.
+              - Changes to security groups, IAM policies and network routes.
+              - Unexpected drift between code and reality.
+
+              `terraform plan` should be part of CI, with the plan attached to the change request.
+
+              ### Modules and boundaries
+
+              Reusable modules reduce duplication but add coupling. Keep interfaces small, version
+              modules, and avoid one giant module that owns the entire platform.
+
+              ### Drift
+
+              Drift is any difference between code and live infrastructure. Detect it with scheduled
+              plans. When drift is found, decide whether to codify the change or revert it — never
+              silently import.
+
+              ### Policy as code
+
+              Enforce guardrails before apply: required tags, approved regions, no public buckets,
+              encryption settings. Policies belong in the pipeline, not in a wiki.
+
+              ### Emergency changes
+
+              Even in an incident, apply through code. If you must change manually, reconcile
+              immediately and record the exception.
+            keyTakeaways:
+              - Remote state with locking is non-negotiable.
+              - Review plans for replacement, destruction and security changes.
+              - Detect drift and decide explicitly how to resolve it.
+              - Policy guardrails belong in the pipeline.
+            practice:
+              - prompt: Which changes in a Terraform plan deserve explicit review?
+                options:
+                  - Resources slated for replacement or destruction
+                  - IAM policy and security group changes
+                  - Any unexpected drift
+                  - Adding a comment to a variable description
+                correct: [A, B, C]
+                explanation: Destructive changes, security posture and drift carry real risk. Comments do not.
+                difficulty: FOUNDATION
+              - prompt: Which statements about Terraform state are correct?
+                options:
+                  - Remote state with locking prevents concurrent corruption
+                  - State may contain sensitive values
+                  - State should be committed to the application repository
+                  - Drift detection compares state and configuration with reality
+                correct: [A, B, D]
+                explanation: State should be remote, locked and protected. Committing it to a repo risks exposure and conflicts.
+                difficulty: INTERMEDIATE
+
+      - code: ansible
+        title: Ansible Configuration Discipline
+        level: Foundation
+        estimatedMinutes: 20
+        summary: Idempotent automation, safe rollout and secrets handling for configuration management.
+        description: >-
+          Ansible is simple enough to misuse. This module covers the habits that make playbooks safe:
+          idempotency, check mode, inventory discipline and controlled rollouts.
+        outcomes:
+          - Write idempotent tasks with proper modules
+          - Validate changes with check mode and diffs
+          - Manage secrets with Vault
+          - Roll out changes in controlled batches
+        videos:
+          - title: "Ansible that behaves like software"
+            url: https://learning.treasury.internal/watch/ansible-discipline
+            speaker: Omar Haddad · Release Engineering
+            duration: 15 min
+            summary: Idempotency, check mode and the review habits that prevent configuration drift.
+        lessons:
+          - title: Configuration discipline
+            subtitle: Describe the state, not the commands
+            estimatedMinutes: 16
+            contentMd: |
+              ## Idempotency is the contract
+
+              A task should make the target match the desired state, whether it is the first run or the
+              tenth. Use purpose-built modules rather than shell commands where possible.
+
+              - `copy`, `template`, `package`, `service`, `user` are idempotent.
+              - `command` and `shell` are not idempotent unless you add `creates`, `removes` or a
+                condition.
+
+              ### Validate before changing
+
+              - `--check` runs in dry-run mode for supported modules.
+              - `--diff` shows file changes.
+              - `--syntax-check` catches structural errors.
+              - `--list-tasks` confirms the intended scope.
+
+              ### Inventory and targeting
+
+              Keep inventory in version control. Use explicit groups and limits. A typo in a host
+              pattern should fail loudly, not silently do nothing.
+
+              ### Secrets
+
+              Use Ansible Vault or an external secret manager. Never commit plaintext credentials, and
+              avoid passing secrets on the command line where they leak into process lists.
+
+              ### Rolling changes
+
+              Use `serial` to update batches, with health checks between batches. For stateful systems,
+              plan quorum and capacity explicitly.
+
+              ### Test
+
+              Run playbooks against a disposable environment. Molecule or ephemeral containers catch
+              most idempotency errors before production.
+            keyTakeaways:
+              - Idempotent modules are the foundation of safe automation.
+              - Check mode and diffs make changes reviewable.
+              - Secrets belong in Vault or a secret manager.
+              - Use serial batches for controlled rollouts.
+            practice:
+              - prompt: Which practices improve Ansible safety?
+                options:
+                  - Using idempotent modules instead of raw shell commands
+                  - Running check mode and diffs before apply
+                  - Storing plaintext credentials in the repository
+                  - Using serial batches with health checks
+                correct: [A, B, D]
+                explanation: Idempotency, validation and staged rollout reduce risk. Plaintext secrets are a serious exposure.
+                difficulty: FOUNDATION
+              - prompt: Which Ansible commands help validate a change without applying it?
+                options:
+                  - ansible-playbook --check
+                  - ansible-playbook --diff
+                  - ansible-playbook --syntax-check
+                  - ansible-playbook --force-handlers in production
+                correct: [A, B, C]
+                explanation: Check, diff and syntax checks validate before execution. Force handlers does not.
+                difficulty: FOUNDATION
+
+certifications: []

@@ -1,0 +1,495 @@
+tracks:
+  - code: process
+    name: Process & Standards
+    tagline: How we ship safely and recover fast
+    description: >-
+      The engineering and change-management standards that keep delivery predictable. Short modules
+      with practical checks — because process only works when people can remember it under pressure.
+    accent: mint
+    icon: git-branch
+    sortOrder: 3
+    modules:
+      - code: development-workflow
+        title: Development Workflow
+        level: Foundation
+        estimatedMinutes: 30
+        summary: Trunk-based delivery, small changes and quality gates that earn their place.
+        description: >-
+          Our delivery model optimises for small, reversible changes. This module explains the workflow
+          expectations and the automated gates that protect production.
+        outcomes:
+          - Describe the trunk-based branching model and its limits
+          - Break work into reviewable, deployable increments
+          - Explain which quality gates block a merge
+        videos:
+          - title: "How we deliver: trunk, flags and small batches"
+            url: https://learning.treasury.internal/watch/delivery-model
+            speaker: Omar Haddad · Release Engineering
+            duration: 14 min
+            summary: Why small changes and feature flags beat long-lived branches.
+        lessons:
+          - title: Trunk-based delivery
+            subtitle: Small, reversible, always shippable
+            estimatedMinutes: 14
+            contentMd: |
+              ## One trunk, short-lived branches
+
+              We integrate into `main` frequently. Branches live for hours or a few days, not weeks.
+              Long-lived branches create merge risk and delay feedback.
+
+              ### Rules of thumb
+
+              - Keep pull requests small enough to review carefully in one sitting.
+              - Hide incomplete work behind feature flags rather than long-running branches.
+              - `main` must always be deployable. Broken builds are fixed before new work lands.
+              - Release from `main`; do not maintain parallel release branches for routine changes.
+
+              ### When a branch is justified
+
+              A short release branch is acceptable for regulated cutover windows or coordinated
+              multi-service releases. It must have an owner, a merge-back date and no unrelated changes.
+
+              ### Feature flags
+
+              Flags decouple deployment from release. They also create debt if they are never removed.
+              Every flag needs an owner, an expiry date and a removal task.
+
+              ### Review quality
+
+              A good review checks behaviour, failure modes, tests and operational readiness — not
+              formatting, which automation should handle.
+            keyTakeaways:
+              - Integrate to main frequently; keep branches short-lived.
+              - main is always deployable.
+              - Flags decouple deployment from release and must be retired.
+              - Small changes make review and rollback easier.
+            video:
+              title: "How we deliver: trunk, flags and small batches"
+              url: https://learning.treasury.internal/watch/delivery-model
+              speaker: Omar Haddad · Release Engineering
+              summary: Why small changes and feature flags beat long-lived branches.
+            practice:
+              - prompt: Which practices are consistent with trunk-based delivery?
+                options:
+                  - Short-lived branches merged frequently
+                  - Feature flags to hide incomplete work
+                  - Keeping main always deployable
+                  - Maintaining a separate long-lived branch per developer
+                correct: [A, B, C]
+                explanation: Trunk-based delivery relies on frequent integration and deployable main. Per-developer long-lived branches undermine it.
+                difficulty: FOUNDATION
+              - prompt: What should every feature flag have?
+                options:
+                  - An owner
+                  - An expiry or review date
+                  - A removal task
+                  - A permanent place in the codebase
+                correct: [A, B, C]
+                explanation: Flags are temporary controls. Without ownership and removal, they become permanent complexity.
+                difficulty: FOUNDATION
+
+          - title: Quality gates that actually gate
+            subtitle: Automate the non-negotiables
+            estimatedMinutes: 14
+            contentMd: |
+              ## Gates must be fast, deterministic and relevant
+
+              A gate that is slow or flaky gets bypassed. Our pipeline blocks a merge when:
+
+              1. **Build and unit tests fail** — including a minimum coverage on changed code where
+                 required.
+              2. **Static analysis finds high-severity issues** — secrets, injection patterns,
+                 unsafe deserialisation.
+              3. **Dependency scanning finds a known critical vulnerability** without an approved
+                 exception.
+              4. **Required review is missing** — at least one independent approval for production
+                 changes.
+
+              ### Security scanning
+
+              Secrets scanning runs on every commit. Dependency and container scanning run on every
+              build and on a schedule, because new vulnerabilities appear in old code.
+
+              ### Exceptions
+
+              An exception needs a named owner, a justification and an expiry. "Temporarily disable the
+              check" is not an exception process.
+
+              ### What not to gate on
+
+              Style preferences already handled by formatters, or coverage percentages that encourage
+              meaningless tests. Gates should protect behaviour and security, not vanity metrics.
+
+              ### Flaky tests
+
+              Quarantine flaky tests with an owner and a deadline. A rerun button is not a strategy.
+            keyTakeaways:
+              - Gates must be fast, deterministic and meaningful.
+              - Security scanning covers secrets, dependencies and containers.
+              - Exceptions need owners and expiry dates.
+              - Quarantine flaky tests; do not normalise retries.
+            practice:
+              - prompt: Which checks should block a merge to main?
+                options:
+                  - Failing unit tests
+                  - A detected secret in the commit
+                  - A missing independent review for a production change
+                  - A personal preference about variable naming
+                correct: [A, B, C]
+                explanation: Correctness, security and review are blocking concerns. Formatting preferences should be automated, not debated.
+                difficulty: FOUNDATION
+              - prompt: Which statements about gate exceptions are correct?
+                options:
+                  - Exceptions need a named owner
+                  - Exceptions should have an expiry date
+                  - Disabling a check silently is acceptable for speed
+                  - Exceptions should be reviewed
+                correct: [A, B, D]
+                explanation: Exceptions are time-bound, owned and reviewed. Silent bypass erodes the control.
+                difficulty: FOUNDATION
+
+      - code: release-management
+        title: Release & Change Management
+        level: Core
+        estimatedMinutes: 35
+        summary: Risk-tiered change, evidence, rollback and the review that closes the loop.
+        description: >-
+          Every production change needs proportionate control. This module covers risk tiering, the
+          evidence expected at each level and the post-implementation review that makes the next release
+          safer.
+        outcomes:
+          - Classify changes into standard, normal and emergency paths
+          - Define the evidence required before production
+          - Plan rollback and verification before deployment
+          - Run a meaningful post-implementation review
+        videos:
+          - title: "Change management without the theatre"
+            url: https://learning.treasury.internal/watch/change-management
+            speaker: Omar Haddad · Release Engineering
+            duration: 19 min
+            summary: Risk tiering, evidence and the decisions that actually reduce incident risk.
+          - title: "Rollback is a feature"
+            url: https://learning.treasury.internal/watch/rollback-design
+            speaker: Nina Petrova · Platform SRE
+            duration: 13 min
+            summary: Designing deployments that can be reversed in minutes.
+        lessons:
+          - title: Change lifecycle and risk tiering
+            subtitle: Proportional control
+            estimatedMinutes: 16
+            contentMd: |
+              ## Not every change needs the same ceremony
+
+              - **Standard change** — low risk, pre-approved, repeatable. Examples: routine dependency
+                patch with green gates, configuration change within a tested range.
+              - **Normal change** — requires review and approval before production. Examples: new
+                service, schema migration, permission change.
+              - **Emergency change** — used to restore service during an incident. Approval may be
+                retrospective, but evidence and review are still mandatory.
+
+              ### Risk factors
+
+              Consider customer impact, irreversibility, data changes, security posture, blast radius and
+              the time of day. A one-line IAM change can be higher risk than a large UI change.
+
+              ### Before production
+
+              - Rollback or roll-forward plan with a named owner.
+              - Verification steps and success criteria.
+              - Communication to affected teams.
+              - Change window and freeze awareness.
+
+              ### Freezes
+
+              Freezes exist for regulatory events and peak business periods. Exceptions need explicit
+              approval and an on-call plan.
+            keyTakeaways:
+              - Control should be proportional to risk, not to change size.
+              - Emergency changes still require evidence and review.
+              - Rollback and verification are planned before deployment.
+              - Data, security and blast radius often dominate risk.
+            video:
+              title: "Change management without the theatre"
+              url: https://learning.treasury.internal/watch/change-management
+              speaker: Omar Haddad · Release Engineering
+              summary: Risk tiering, evidence and the decisions that actually reduce incident risk.
+            practice:
+              - prompt: Which changes are typically normal changes requiring approval?
+                options:
+                  - A schema migration on a production database
+                  - A new production service
+                  - A permission model change
+                  - A repeatable documentation-only change
+                correct: [A, B, C]
+                explanation: Schema, new services and permissions carry meaningful risk. Routine pre-approved changes follow the standard path.
+                difficulty: FOUNDATION
+              - prompt: Which factors increase the risk tier of a change?
+                options:
+                  - Irreversible data changes
+                  - Large blast radius across services
+                  - Security-sensitive permissions
+                  - A well-tested rollback in place
+                correct: [A, B, C]
+                explanation: Irreversibility, impact and security raise risk. A tested rollback reduces risk.
+                difficulty: INTERMEDIATE
+              - prompt: What must be true for an emergency change?
+                options:
+                  - It is used to restore service during an incident
+                  - Evidence is recorded even if approval is retrospective
+                  - It bypasses all post-implementation review
+                  - An owner is accountable for follow-up
+                correct: [A, B, D]
+                explanation: Emergency changes restore service but still require evidence, ownership and review.
+                difficulty: INTERMEDIATE
+
+          - title: Release evidence and post-implementation review
+            subtitle: Close the loop
+            estimatedMinutes: 16
+            contentMd: |
+              ## Evidence should tell the story
+
+              A release record should let someone reconstruct what changed, why, who approved it and how
+              success was verified.
+
+              ### Minimum evidence pack
+
+              1. Change description and linked work item.
+              2. Risk tier and approvals.
+              3. Test and scan results.
+              4. Deployment plan and rollback plan.
+              5. Verification evidence after deployment.
+              6. Known issues and follow-ups.
+
+              ### Verification
+
+              Define success criteria before deployment: error rate, latency, reconciliation results,
+              business counts. Verify them immediately after release, not the next day.
+
+              ### Post-implementation review
+
+              For normal and emergency changes, hold a short review:
+
+              - What was supposed to happen?
+              - What actually happened?
+              - Was the risk assessment accurate?
+              - What should change in the process or system?
+
+              Avoid blame. The goal is to improve the system that produced the outcome.
+
+              ### Metrics that matter
+
+              Change failure rate, lead time, rollback frequency and time to restore. Track them over
+              time; do not optimise a single number in isolation.
+            keyTakeaways:
+              - Evidence should allow reconstruction of the change and its verification.
+              - Define success criteria before deploying.
+              - Review normal and emergency changes without blame.
+              - Track failure rate and restore time, not just deployment count.
+            practice:
+              - prompt: Which items belong in a release evidence pack?
+                options:
+                  - Risk tier and approvals
+                  - Test and security scan results
+                  - Rollback plan
+                  - A list of team birthdays
+                correct: [A, B, C]
+                explanation: Evidence covers change rationale, control results and reversibility. Social calendars are irrelevant.
+                difficulty: FOUNDATION
+              - prompt: What makes a post-implementation review useful?
+                options:
+                  - Comparing intended and actual outcomes
+                  - Assessing whether the risk tier was accurate
+                  - Identifying concrete process or system improvements
+                  - Assigning individual blame
+                correct: [A, B, C]
+                explanation: Useful reviews improve the system. Blame suppresses the information needed to do that.
+                difficulty: INTERMEDIATE
+
+      - code: resilience
+        title: Resilience & Incident Response
+        level: Core
+        estimatedMinutes: 25
+        summary: RTO, RPO, dependency mapping and the incident command habits that shorten outages.
+        description: >-
+          Resilience is designed before an incident and proven during exercises. This module covers the
+          obligations, the dependency view and the command structure that keeps response calm.
+        outcomes:
+          - Distinguish RTO and RPO with examples
+          - Map critical dependencies and single points of failure
+          - Describe roles in an incident command structure
+        videos:
+          - title: "Incident command in practice"
+            url: https://learning.treasury.internal/watch/incident-command
+            speaker: Nina Petrova · Platform SRE
+            duration: 17 min
+            summary: Roles, communication cadence and decision-making under pressure.
+        lessons:
+          - title: Resilience obligations and incident command
+            subtitle: Design for failure, rehearse recovery
+            estimatedMinutes: 20
+            contentMd: |
+              ## Two numbers to start with
+
+              - **RTO (Recovery Time Objective)** — the maximum acceptable time to restore a service.
+              - **RPO (Recovery Point Objective)** — the maximum acceptable data loss, measured in time.
+
+              A payments service may need an RTO of minutes and an RPO of zero. An internal reporting
+              tool may tolerate hours and a day of data loss. The numbers drive architecture and cost.
+
+              ### Dependency mapping
+
+              Resilience is limited by the weakest dependency. Map:
+
+              - Upstream data and identity providers.
+              - Downstream consumers that cannot tolerate gaps.
+              - Shared infrastructure and single points of failure.
+              - Manual steps that only one person knows.
+
+              ### Incident command
+
+              - **Incident commander** — owns decisions and priorities, not the keyboard.
+              - **Operations lead** — coordinates technical remediation.
+              - **Communications lead** — updates stakeholders on a fixed cadence.
+              - **Scribe** — records timeline, decisions and evidence.
+
+              ### Communication
+
+              Use a predictable cadence, even when there is nothing new. Silence creates speculation and
+              duplicate work.
+
+              ### Prove it
+
+              Run game days and DR drills. Test failover, data restoration and decision-making. Record
+              gaps and fix them before the real incident.
+            keyTakeaways:
+              - RTO and RPO translate business tolerance into architecture.
+              - The weakest dependency sets the resilience ceiling.
+              - Incident command separates decision-making from hands-on work.
+              - Rehearse recovery; untested plans are assumptions.
+            video:
+              title: "Incident command in practice"
+              url: https://learning.treasury.internal/watch/incident-command
+              speaker: Nina Petrova · Platform SRE
+              summary: Roles, communication cadence and decision-making under pressure.
+            practice:
+              - prompt: Which statements about RTO and RPO are correct?
+                options:
+                  - RTO is the maximum acceptable time to restore service
+                  - RPO is the maximum acceptable data loss measured in time
+                  - Tighter objectives usually increase architecture cost
+                  - RTO and RPO mean the same thing
+                correct: [A, B, C]
+                explanation: RTO is time to restore; RPO is data loss tolerance. Both drive cost and design.
+                difficulty: FOUNDATION
+              - prompt: Which roles belong in an incident command structure?
+                options:
+                  - Incident commander
+                  - Operations lead
+                  - Communications lead
+                  - A single person doing all roles silently
+                correct: [A, B, C]
+                explanation: Separate roles sustain decision-making and communication. A silent solo responder is not a command structure.
+                difficulty: FOUNDATION
+              - prompt: Which practices improve real incident readiness?
+                options:
+                  - Mapping critical dependencies and single points of failure
+                  - Running game days and DR drills
+                  - Communicating on a predictable cadence
+                  - Assuming the plan works because it is documented
+                correct: [A, B, C]
+                explanation: Mapping, rehearsal and communication build readiness. Untested documentation is only a hypothesis.
+                difficulty: INTERMEDIATE
+
+      - code: production-readiness
+        title: Production Readiness
+        level: Core
+        estimatedMinutes: 25
+        summary: The go-live gate — observability, runbooks, on-call and a reversible cutover.
+        description: >-
+          A service is ready for production when it can be operated, observed and reversed. This module
+          turns that principle into a practical go-live gate.
+        outcomes:
+          - Use a production readiness checklist
+          - Define observability and alerting expectations
+          - Plan data migration and cutover with a rollback path
+        videos:
+          - title: "The production readiness review"
+            url: https://learning.treasury.internal/watch/production-readiness
+            speaker: Samuel Adeyemi · Platform
+            duration: 16 min
+            summary: The questions that reveal whether a service is actually operable.
+        lessons:
+          - title: The go-live gate
+            subtitle: Operable, observable, reversible
+            estimatedMinutes: 20
+            contentMd: |
+              ## Operable
+
+              - A named owning team and an on-call rotation.
+              - A runbook for start, stop, deploy, rollback and common failures.
+              - Capacity expectations and scaling limits.
+              - Known failure modes and their signals.
+
+              ### Observable
+
+              - Service-level indicators for latency, errors, saturation and throughput.
+              - Dashboards linked from the runbook.
+              - Alerts that are actionable, routed and tested. An alert nobody can act on is noise.
+              - Structured logs with correlation identifiers and no sensitive data.
+
+              ### Reversible
+
+              - A tested rollback for application and data changes.
+              - Backward-compatible schema migrations, deployed in stages.
+              - A cutover plan with decision points and owners.
+
+              ### Data migration
+
+              Migrations are the least reversible part of most releases. Prefer expand-and-contract:
+              add the new structure, dual-write or backfill, verify, switch reads, then remove the old
+              path after a safe period.
+
+              ### Sign-off
+
+              The readiness review is a conversation, not a checkbox. The owning team, SRE and risk
+              owner should agree that the evidence is sufficient for the risk tier.
+            keyTakeaways:
+              - Readiness means operable, observable and reversible.
+              - Alerts must be actionable and tested.
+              - Schema changes should be backward compatible and staged.
+              - Readiness sign-off is a shared decision, not a formality.
+            video:
+              title: "The production readiness review"
+              url: https://learning.treasury.internal/watch/production-readiness
+              speaker: Samuel Adeyemi · Platform
+              summary: The questions that reveal whether a service is actually operable.
+            practice:
+              - prompt: Which items are part of production readiness?
+                options:
+                  - A runbook covering deploy and rollback
+                  - Actionable, tested alerts
+                  - A tested rollback plan
+                  - A promise that nothing will fail
+                correct: [A, B, C]
+                explanation: Readiness is about operating and reversing failure, not denying it.
+                difficulty: FOUNDATION
+              - prompt: Which practices make data migration safer?
+                options:
+                  - Expand-and-contract with backward-compatible schema changes
+                  - Backfill followed by verification before switching reads
+                  - Removing the old structure immediately after deploy
+                  - A defined rollback or roll-forward decision point
+                correct: [A, B, D]
+                explanation: Staged migration preserves reversibility. Removing the old path immediately eliminates the fallback.
+                difficulty: INTERMEDIATE
+              - prompt: A service has dashboards but alerts are never actioned. What is the most likely issue?
+                options:
+                  - Alerts are noisy or not routed to an accountable owner
+                  - The service has too much observability
+                  - The dashboards are too colourful
+                  - There are too few metrics
+                correct: [A]
+                explanation: Unactioned alerts usually signal poor signal quality or unclear ownership, not excessive observability.
+                difficulty: INTERMEDIATE
+
+certifications: []

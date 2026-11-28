@@ -1,0 +1,270 @@
+# Chinese overlay: tracks, modules, lesson metadata and certification titles.
+# Matched by stable business keys so it can be re-applied safely on every startup.
+
+tracks:
+  - code: business
+    nameZh: 业务知识
+    taglineZh: 资产负债表背后的商业逻辑
+    descriptionZh: >-
+      风险框架、产品经济性与资金业务的共同语言。内容由内部业务专家梳理，配合短视频与即时知识检查。
+  - code: technology
+    nameZh: 技术
+    taglineZh: 数据与平台背后的工具
+    descriptionZh: >-
+      面向生产环境的实用技术模块，观点明确、贴近实践；每个知识点后都有即时检查，边学边验。
+  - code: process
+    nameZh: 流程与规范
+    taglineZh: 如何安全交付并快速恢复
+    descriptionZh: >-
+      保障交付可预期的工程与变更管理规范。短小模块配合实战检查——流程只有在压力下仍被记住才有用。
+
+modules:
+  - code: irrbb
+    titleZh: IRRBB — 银行账簿利率风险
+    summaryZh: 利率变动如何重塑净利息收入与经济价值，ALM 团队如何计量与治理风险，以及行为假设与对冲如何改变结论。
+    descriptionZh: >-
+      银行账簿利率风险（IRRBB）是指利率变动损害净利息收入（NII）或经济价值（EVE）的风险。
+      本模块把监管视角与交易台决策连接起来，从核心概念、EVE 与 NII 双视角、重定价缺口，
+      一直讲到行为假设、监管冲击情景、限额与对冲治理。
+    outcomesZh:
+      - 结合资产负债表举例说明 IRRBB 的三条传导渠道
+      - 对比 EVE 与 NII 敏感度，并判断何时由哪一项驱动决策
+      - 读懂重定价缺口并对冲提议提出质疑
+      - 挑战无到期日存款与提前还款的行为假设
+      - 应用监管冲击情景与限额、升级框架
+      - 掌握限额、升级路径与模型治理要求
+    videos:
+      - index: 0
+        titleZh: "12 分钟看懂 IRRBB：ALM 视角"
+        summaryZh: 快速讲解 IRRBB 的监管要求、EVE 与 NII，以及限额如何与资产负债表连接。
+      - index: 1
+        titleZh: "银行账簿对冲：交易台视角"
+        summaryZh: 互换、期权与"保护盈利还是保护价值"之间的权衡。
+      - index: 2
+        titleZh: "IRRBB 的监管预期"
+        summaryZh: 监管者关注什么：从异常值检验到独立验证。
+  - code: liquidity
+    titleZh: 流动性与融资风险
+    summaryZh: 生存约束——现金流、优质流动性资产与融资集中度如何决定银行能否履约。
+    descriptionZh: >-
+      利润是可选项目，流动性不是。本模块覆盖 LCR 与 NSFR 两个监管视角、融资结构，
+      以及在压力事件之前出现的早期预警信号。
+    outcomesZh:
+      - 不借助公式表也能解释 LCR 与 NSFR
+      - 识别融资集中度的主要驱动因素
+      - 描述应急融资计划的触发方式
+    videos:
+      - index: 0
+        titleZh: "一线视角的流动性风险"
+        summaryZh: 压力情形下现金流究竟会发生什么，以及为何缓冲与融资结构同样重要。
+      - index: 1
+        titleZh: "融资结构详解"
+        summaryZh: 存款、批发融资与有担保融资——成本、稳定性与集中度。
+  - code: stress-testing
+    titleZh: 压力测试
+    summaryZh: 用"严重但可信"的情景挑战资本、流动性与业务计划。
+    descriptionZh: >-
+      压力测试不是预测，而是决策工具。本模块讲解如何设计有意义的情景、把情景转化为损益与
+      资产负债表数字，并把结果用于资本与业务规划。
+    outcomesZh:
+      - 设计严重但可信的情景
+      - 把宏观情景通过卫星模型传导到损益
+      - 将结果用于资本与业务规划
+  - code: clickhouse
+    titleZh: ClickHouse 分析实践
+    summaryZh: MergeTree 如何真正存储数据、保持低延迟的查询模式，以及如何复制、摄入并运维集群。
+    descriptionZh: >-
+      ClickHouse 是我们的分析主力。本模块先建立 parts、主键与合并的正确心智模型，
+      再落到查询性能、复制与分片、流式摄入契约和第二天运维手册。
+    outcomesZh:
+      - 解释 parts、分区、排序键与稀疏主索引
+      - 选择能支撑真实查询模式的 ORDER BY
+      - 用 EXPLAIN 与系统表诊断慢查询
+      - 判断何时值得使用投影或物化视图
+      - 设计匹配可用性与扩展目标的复制与分片
+      - 在不制造意外的前提下运维 TTL、内存、配额与备份
+    videos:
+      - index: 0
+        titleZh: "一次讲透 ClickHouse 内部机制"
+        summaryZh: Parts、合并与稀疏索引——为什么 ClickHouse 读取的数据如此之少。
+      - index: 1
+        titleZh: "规模化运维 ClickHouse"
+        summaryZh: 复制、分片、part 卫生与真正重要的运维参数。
+  - code: flink
+    titleZh: Apache Flink
+    summaryZh: 正确实现有状态流处理——检查点、事件时间与让管道可信的失败语义。
+  - code: kubernetes
+    titleZh: Kubernetes 运维
+    summaryZh: 工作负载原语、探针与让生产环境"无聊"的韧性模式。
+  - code: superset
+    titleZh: Superset 与看板可信度
+    summaryZh: 构建人们信任的看板——语义一致性、认证内容与访问控制。
+  - code: bigquery
+    titleZh: BigQuery 成本敏感设计
+    summaryZh: 分区、聚簇与槽位经济学，让数仓既快又不让财务团队惊讶。
+  - code: terraform
+    titleZh: Terraform 与基础设施即代码
+    summaryZh: 基础设施的安全变更管理——状态、计划、模块与漂移。
+  - code: ansible
+    titleZh: Ansible 配置纪律
+    summaryZh: 幂等自动化、安全发布与配置管理中的密钥处理。
+  - code: development-workflow
+    titleZh: 开发流程
+    summaryZh: 主干开发、小批量交付与真正有价值的质量门禁。
+  - code: release-management
+    titleZh: 发布与变更管理
+    summaryZh: 风险分级变更、证据、回滚与闭环复盘。
+  - code: resilience
+    titleZh: 韧性与事件响应
+    summaryZh: RTO、RPO、依赖映射与缩短故障时长的应急指挥习惯。
+  - code: production-readiness
+    titleZh: 生产就绪
+    summaryZh: 上线门禁——可观测性、运行手册、值班与可回退的切换。
+
+lessons:
+  - moduleCode: irrbb
+    sortOrder: 1
+    titleZh: 为什么 IRRBB 是董事会级议题
+    subtitleZh: 资产负债表本身就是利率头寸
+  - moduleCode: irrbb
+    sortOrder: 2
+    titleZh: "EVE 与 NII：同一张表的两个视角"
+    subtitleZh: 保护价值还是保护盈利
+  - moduleCode: irrbb
+    sortOrder: 3
+    titleZh: 读懂重定价缺口
+    subtitleZh: 从缺口分桶到决策
+  - moduleCode: irrbb
+    sortOrder: 4
+    titleZh: "行为假设：IRRBB 真正的战场"
+    subtitleZh: 无到期日存款、提前还款与传导率
+  - moduleCode: irrbb
+    sortOrder: 5
+    titleZh: "IRRBB 治理：情景、限额与对冲"
+    subtitleZh: 从计量走向决策
+  - moduleCode: liquidity
+    sortOrder: 1
+    titleZh: "流动性风险：生存约束"
+    subtitleZh: 现金先出后进就是偿付危机
+  - moduleCode: liquidity
+    sortOrder: 2
+    titleZh: 融资策略与应急计划
+    subtitleZh: 在需要之前先分散
+  - moduleCode: stress-testing
+    sortOrder: 1
+    titleZh: 作为决策工具的压力测试
+    subtitleZh: 有目的的严重性
+  - moduleCode: stress-testing
+    sortOrder: 2
+    titleZh: "从情景到数字：实用工作流"
+    subtitleZh: 卫星模型、损益与资产负债表
+  - moduleCode: clickhouse
+    sortOrder: 1
+    titleZh: MergeTree 心智模型
+    subtitleZh: 不可变 parts 与后台合并
+  - moduleCode: clickhouse
+    sortOrder: 2
+    titleZh: 查询性能实战手册
+    subtitleZh: 少读、少合并、少意外
+  - moduleCode: clickhouse
+    sortOrder: 3
+    titleZh: 复制、分片与一致性
+    subtitleZh: 水平扩展，但别自欺
+  - moduleCode: clickhouse
+    sortOrder: 4
+    titleZh: 规模化摄入与物化视图
+    subtitleZh: 批量、去重与预聚合
+  - moduleCode: clickhouse
+    sortOrder: 5
+    titleZh: 运维、留存与成本控制
+    subtitleZh: 让集群保持"无聊"
+  - moduleCode: flink
+    sortOrder: 1
+    titleZh: "状态、检查点与精确一次"
+    subtitleZh: 失败后什么能存活
+  - moduleCode: flink
+    sortOrder: 2
+    titleZh: "事件时间、水位线与迟到数据"
+    subtitleZh: 时间是一份契约
+  - moduleCode: kubernetes
+    sortOrder: 1
+    titleZh: 真正重要的工作负载原语
+    subtitleZh: 选择契约，而不是 YAML
+  - moduleCode: kubernetes
+    sortOrder: 2
+    titleZh: 韧性来自设计
+    subtitleZh: 假设节点终将消失
+  - moduleCode: superset
+    sortOrder: 1
+    titleZh: 语义层与看板治理
+    subtitleZh: 一个指标，一个定义
+  - moduleCode: bigquery
+    sortOrder: 1
+    titleZh: 为成本与速度设计表
+    subtitleZh: 扫描字节数就是预算
+  - moduleCode: terraform
+    sortOrder: 1
+    titleZh: 安全的基础设施即代码
+    subtitleZh: Plan 才是评审对象
+  - moduleCode: ansible
+    sortOrder: 1
+    titleZh: 配置纪律
+    subtitleZh: 描述状态，而不是命令
+  - moduleCode: development-workflow
+    sortOrder: 1
+    titleZh: 主干开发交付
+    subtitleZh: 小批量、可回退、始终可发布
+  - moduleCode: development-workflow
+    sortOrder: 2
+    titleZh: 真正能拦住问题的质量门禁
+    subtitleZh: 把不可妥协项自动化
+  - moduleCode: release-management
+    sortOrder: 1
+    titleZh: 变更生命周期与风险分级
+    subtitleZh: 与风险匹配的控制
+  - moduleCode: release-management
+    sortOrder: 2
+    titleZh: 发布证据与上线后复盘
+    subtitleZh: 闭环
+  - moduleCode: resilience
+    sortOrder: 1
+    titleZh: 韧性义务与事件指挥
+    subtitleZh: 为失败而设计，演练恢复
+  - moduleCode: production-readiness
+    sortOrder: 1
+    titleZh: 上线门禁
+    subtitleZh: 可运维、可观测、可回退
+
+certifications:
+  - code: IRRBB
+    version: "2.0"
+    titleZh: IRRBB 认证从业者
+    descriptionZh: 验证解读 IRRBB 敞口、挑战假设并把计量与治理决策连接起来的能力。
+  - code: IRRBB
+    version: "1.0"
+    titleZh: IRRBB 认证从业者
+    descriptionZh: IRRBB 认证的历史版本，在 2.0 生效后退役。
+  - code: LIQUIDITY
+    version: "1.0"
+    titleZh: 流动性与融资认证分析师
+    descriptionZh: 覆盖生存约束、LCR 与 NSFR 机制、融资集中度与应急计划。
+  - code: STRESS
+    version: "1.0"
+    titleZh: 压力测试从业者
+    descriptionZh: 情景设计、卫星模型与结果在资本规划中的应用。
+  - code: CLICKHOUSE
+    version: "1.0"
+    titleZh: ClickHouse 分析认证从业者
+    descriptionZh: 验证 MergeTree 设计、查询性能与运维规范方面的实用知识。
+  - code: FLINK
+    version: "1.0"
+    titleZh: Flink 流处理从业者
+    descriptionZh: 状态、检查点、精确一次语义与事件时间正确性。
+  - code: KUBERNETES
+    version: "1.0"
+    titleZh: Kubernetes 运维从业者
+    descriptionZh: 工作负载设计、探针、资源与跨故障域的韧性。
+  - code: RELEASE
+    version: "1.2"
+    titleZh: 发布与变更管理认证
+    descriptionZh: 风险分级变更、发布证据、回滚与上线后复盘。

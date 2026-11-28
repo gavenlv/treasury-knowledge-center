@@ -1,0 +1,80 @@
+server:
+  port: 18080
+  shutdown: graceful
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: treasury-knowledge-center
+  datasource:
+    url: jdbc:h2:file:./data/tkc;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  h2:
+    console:
+      enabled: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  jwt-secret: ${APP_JWT_SECRET:dev-only-secret-please-change-me-0123456789abcdef}
+  token-ttl: 8h
+  allowed-origins:
+    - http://localhost:5173
+    - http://localhost:4173
+  seed-enabled: ${APP_SEED_ENABLED:true}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/tkc}
+    username: ${DB_USERNAME:tkc}
+    password: ${DB_PASSWORD:tkc}
+    driver-class-name: org.postgresql.Driver
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+  datasource:
+    url: jdbc:h2:mem:tkc;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: true
+
+app:
+  seed-enabled: false

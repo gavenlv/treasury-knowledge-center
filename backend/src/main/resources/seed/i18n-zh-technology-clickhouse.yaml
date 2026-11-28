@@ -1,0 +1,344 @@
+lessons:
+  - moduleCode: clickhouse
+    sortOrder: 1
+    titleZh: MergeTree 心智模型
+    subtitleZh: 不可变 parts 与后台合并
+    contentMdZh: |
+      ## 一张表就是一组已排序的 parts
+
+      ClickHouse 的 MergeTree 表以**不可变的 parts** 存储数据。每次插入都会创建一个新的
+      part。后台合并会随着时间把多个 parts 合并成更大、已排序的 parts。
+
+      正是这一个设计决策，解释了绝大多数运维行为：
+
+      - 一次只插入一行会制造大量微小的 parts，并给合并带来压力。
+      - `ORDER BY` 定义了每个 part 内部的排序顺序，因此也决定了稀疏主索引。
+      - `PARTITION BY` 是一种粗粒度的裁剪工具，不能替代好的排序键。
+
+      ### 稀疏主索引
+
+      主索引并不保存每一行。它为每个 granule（通常 8192 行）保存一个 mark。查询利用索引
+      跳过 granule，然后只读取这些 granule 中被选中的列。
+
+      列式存储意味着只读取被引用的列。只要查询是窄的，宽表也很便宜。
+
+      ### 选择键
+
+      - 把频繁用于范围过滤和 `GROUP BY` 的列放在 `ORDER BY` 的最前面。
+      - 低基数的列放在键的后面。
+      - 只有当你确实会按某个时间单位删除或扫描时，才按该单位分区。
+      - 避免使用用户 ID 这类高基数分区键。
+
+      ### 有意地反范式化
+
+      ClickHouse 不是事务型数据库。宽表、反范式化的表以及字典往往比反复 join 表现更好。
+      为查询而设计，而不是为源 schema 而设计。
+    keyTakeawaysZh:
+      - MergeTree 表是不可变、已排序的 parts 的集合。
+      - ORDER BY 驱动稀疏索引，是杠杆率最高的设计选择。
+      - 分区是粗粒度裁剪；它不能替代排序键。
+      - 小而频繁的插入会造成 part 压力——请批量写入。
+    practice:
+      - sortOrder: 1
+        promptZh: 关于 ClickHouse MergeTree 的 parts，哪些说法是正确的？
+        optionsZh:
+          - 每次插入都会创建一个新的不可变 part
+          - 后台合并会把 parts 合并成更大的已排序 parts
+          - 更新一行会立即重写整张表
+          - 大量微小的 parts 会增加合并压力
+        explanationZh: parts 是不可变的，并会被异步合并。频繁的小插入会制造大量 parts 并给合并带来压力。
+      - sortOrder: 2
+        promptZh: 某个看板按 event_date 过滤并按 merchant_id 聚合。以下哪个 ORDER BY 是最好的起点？
+        optionsZh:
+          - ORDER BY (event_date, merchant_id)
+          - ORDER BY (merchant_id, event_date)
+          - ORDER BY (random_id)
+          - ORDER BY (payload_json)
+        explanationZh: 前导键应与范围过滤条件匹配。event_date 能广泛裁剪，随后 merchant_id 支撑该范围内的聚合。
+      - sortOrder: 3
+        promptZh: 以下哪些选择适合 ClickHouse 的表设计？
+        optionsZh:
+          - 当旧分区会被例行删除时，按月分区
+          - 批量插入以避免产生许多小 parts
+          - 使用高基数的用户 ID 作为分区键
+          - 当反范式化能消除反复的昂贵 join 时进行反范式化
+        explanationZh: 基于时间的分区支持留存，批量写入保护合并，反范式化是常态。高基数分区会让 part 数量爆炸。
+
+  - moduleCode: clickhouse
+    sortOrder: 2
+    titleZh: 查询性能实战手册
+    subtitleZh: 少读、少合并、少意外
+    contentMdZh: |
+      ## 从读取模式出发
+
+      在调优之前，先回答：读取了哪些列、哪些过滤条件能裁剪、多少行能存活下来？大多数
+      ClickHouse 性能问题都是设计问题，而不是调参问题。
+
+      ### 诊断
+
+      - `EXPLAIN indexes = 1` 显示主索引和跳数索引是否被使用。
+      - `system.query_log` 给出真实查询的耗时、读取行数和内存。
+      - `system.parts` 揭示 part 数量和合并压力。
+
+      ### 四个可靠的杠杆
+
+      1. **修好 ORDER BY**，让常见过滤条件能裁剪 granule。
+      2. **添加跳数索引**，用于高选择性的次要谓词。
+      3. **使用投影**，当一小组查询反复需要不同的排序顺序时。
+      4. **使用物化视图**做昂贵的预聚合，并理解它们只能看到新插入的数据。
+
+      ### 运维卫生
+
+      - 批量插入；避免应用程序逐行写入。
+      - 尽可能使用 TTL 做留存，而不是手动删除。
+      - 监控每个分区的活跃 part 数量。
+      - 不要在宽事件表上使用 `SELECT *`。
+
+      ### 何时该退一步
+
+      如果某个查询需要对唯一键进行反复的点查，ClickHouse 可能不是合适的工具。应根据访问
+      模式选择存储，而不是反过来。
+    keyTakeawaysZh:
+      - 先优化读取模式；参数是之后的事。
+      - ORDER BY 通常是最有影响力的修复。
+      - 投影和物化视图用存储和写入成本换取读取速度。
+      - 点查类工作负载可能应放在另一个数据库。
+    practice:
+      - sortOrder: 1
+        promptZh: 哪些工具有助于诊断一个缓慢的 ClickHouse 查询？
+        optionsZh:
+          - EXPLAIN indexes = 1
+          - system.query_log
+          - 用 system.parts 检查 part 数量
+          - 在不看执行计划的情况下调大 max_threads
+        explanationZh: 先检查裁剪、历史执行情况和 part 卫生。盲目提高线程数很少能修复设计问题。
+      - sortOrder: 2
+        promptZh: 关于 ClickHouse 物化视图，哪些说法是正确的？
+        optionsZh:
+          - 它们在数据插入源表时对数据做变换
+          - 它们通常需要一个目标表来存储结果
+          - 它们在创建时会自动回填历史数据
+          - 它们能加速反复的聚合
+        explanationZh: 物化视图处理新的插入并写入目标表。历史回填必须显式处理。
+      - sortOrder: 3
+        promptZh: 哪些模式表明 ClickHouse 并不合适？
+        optionsZh:
+          - 按主键频繁地单行更新
+          - 大量事务型多语句工作负载
+          - 对事件数据进行大规模扫描和聚合
+          - 逐次对单条用户记录进行反复点查
+        explanationZh: ClickHouse 是为分析型扫描而构建的。事务型更新和点查属于 OLTP 存储。
+
+  - moduleCode: clickhouse
+    sortOrder: 3
+    titleZh: 复制、分片与一致性
+    subtitleZh: 水平扩展，但别自欺
+    contentMdZh: |
+      ## 两个不同的问题
+
+      **复制（Replication）** 保护可用性和读取吞吐。**分片（Sharding）** 则让你免于数据集
+      不再能放进单个节点的困境。它们解决不同的问题，而且常常一起部署——但它们不是同一种策略。
+
+      ### 用 ReplicatedMergeTree 做复制
+
+      - 每个分片都有一组 **replica set**；副本之间通过 ClickHouse Keeper（或 ZooKeeper）以及
+        共享的表路径来协调。
+      - 插入可以发往任意副本；其中一个副本成为 leader，并在整个集合内协调该 part。
+      - 默认情况下读取是最终一致的：一次读取可能在其他副本取回新 part 之前就执行了。当读取
+        必须看到自己写入的数据时，使用 `select_sequential_consistency = 1`，并接受额外的延迟。
+
+      ### 分片
+
+      - **Distributed** 表把查询扇出到各分片，并合并结果。
+      - `sharding_key` 决定行落到哪里。选择一个有足够分散度的键：`cityHash64(user_id)`。
+      - `GLOBAL IN` 和 `GLOBAL JOIN` 避免了经典的"每个分片各自在本地 join"的错误。
+      - 分片键不重写数据就无法更改——请尽早建模。
+
+      ### 你应当命名的取舍
+
+      | 关注点 | 机制 | 代价 |
+      | --- | --- | --- |
+      | 副本延迟 | 顺序一致性 | 读取延迟 |
+      | 分布式聚合 | `GLOBAL` 子查询 | 网络与内存 |
+      | 重试时去重 | `insert_deduplication_token` | 客户端纪律 |
+      | 跨分片 join | 反范式化或字典 | 存储与刷新 |
+
+      ### 运维经验法则
+
+      - 保持分片均衡；检查 `system.distributed_ddl_queue` 和各分片的 part 数量。
+      - 对复制队列深度和绝对延迟告警，而不只是"副本在线"。
+      - 测试单副本故障和分片故障——它们的失败方式不同。
+      - 在耗尽分区、TTL 和编码调优之前，不要分片一张表。
+    keyTakeawaysZh:
+      - 复制和分片分别解决可用性和容量问题。
+      - 除非你选择启用顺序一致性，否则复制表是最终一致的。
+      - 分布式查询需要 GLOBAL 子查询才能得到正确的跨分片结果。
+      - 分片键更改代价高昂——请结合查询模式来设计。
+    practice:
+      - sortOrder: 1
+        promptZh: 关于 ReplicatedMergeTree，哪些说法是正确的？
+        optionsZh:
+          - 副本之间通过 ClickHouse Keeper 协调
+          - 除非启用顺序一致性，否则读取是最终一致的
+          - 每个副本必须拥有相同的分片键
+          - 复制能提升可用性
+        explanationZh: Keeper 协调副本，读取默认最终一致，复制能提升可用性。分片键作用于 Distributed 表，而不是 replica set。
+      - sortOrder: 2
+        promptZh: 一个分布式查询在每个分片上 join 一张本地表，结果总数错误。最可能的原因是什么？
+        optionsZh:
+          - 该 join 没有写成 GLOBAL JOIN，所以每个分片只 join 了自己的本地行
+          - Distributed 表上缺少主索引
+          - 集群的副本太多
+          - 复制延迟总会损坏 join
+        explanationZh: 非 GLOBAL 的 join 会针对本地数据在每个分片上分别执行。GLOBAL JOIN 会在 join 之前把右表分发到每个分片。
+      - sortOrder: 3
+        promptZh: 对于复制集群，你应该对哪些信号告警？
+        optionsZh:
+          - 复制队列深度和绝对的复制延迟
+          - 每个分片的活跃 part 数量和磁盘使用
+          - Distributed DDL 队列的增长
+          - 仅每小时每个用户的查询数量
+        explanationZh: 队列深度、延迟、part 数量和 DDL 队列增长都是副本或分片问题的领先指标。
+
+  - moduleCode: clickhouse
+    sortOrder: 4
+    titleZh: 规模化摄入与物化视图
+    subtitleZh: 批量、去重与预聚合
+    contentMdZh: |
+      ## 插入吞吐是一个设计决策
+
+      ClickHouse 最喜欢**少量、大批的插入**。每次插入至少会创建一个 part；成千上万的微小
+      parts 会触发合并、打满 I/O 并拖慢查询。
+
+      ### 摄入契约
+
+      - **在客户端或缓冲表中批量处理。** 目标是每次插入 10k–100k 行。
+      - **使用异步插入**（`async_insert = 1`）应对众多小生产者；ClickHouse 会在服务端缓冲
+        并刷写。
+      - **让重试安全。** 传入 `insert_deduplication_token`，这样重复投递不会在复制表中产生
+        重复行。
+      - **发送相同的 schema。** 避免各生产者之间列集合不一致以及可空性带来的意外。
+
+      ### 一条典型的管道
+
+      ```text
+      application -> Kafka -> Kafka table engine -> materialized view -> MergeTree target
+      ```
+
+      视图对每个新的数据块做变换和富化；MergeTree 目标表以合适的 ORDER BY 和 TTL 存储结果。
+
+      ### 诚实地看待物化视图
+
+      - 它们只在**新插入时**触发——创建物化视图不会回填历史。
+      - 用 `INSERT INTO target SELECT ...` 或定时任务回填。
+      - 让目标表的 ORDER BY 与它必须服务的聚合查询保持一致。
+      - `AggregatingMergeTree` + `-State`/`-Merge` 组合子能廉价地存储部分聚合。
+      - 可刷新物化视图存在，用于周期性重算，但它们是语义不同的另一种工具。
+
+      ### 数据质量护栏
+
+      - 在生产者边界校验 schema 和可空性，而不是在看板里。
+      - 显式追踪被拒绝的行；不要静默丢弃坏事件。
+      - 监控 `system.parts`、`system.mutations` 和 `system.asynchronous_metrics`。
+      - 每天核对 Kafka offset 与目标表的行数。
+    keyTakeawaysZh:
+      - 批量写入，并用去重令牌让重试幂等。
+      - Kafka 引擎加物化视图是标准的流式模式。
+      - 物化视图不会回填历史；请规划显式回填。
+      - 监控 parts、mutations 和 offset——而不只是查询延迟。
+    practice:
+      - sortOrder: 1
+        promptZh: 哪些技术能减少高频生产者带来的 part 压力？
+        optionsZh:
+          - 客户端批处理成更大的插入
+          - 带刷写间隔的服务端异步插入
+          - 每个 HTTP 请求一行并使用默认设置
+          - 在写入 ClickHouse 之前经 Kafka 缓冲
+        explanationZh: 批处理和缓冲都能减少 part 的创建。每个请求一行正是导致问题的反模式。
+      - sortOrder: 2
+        promptZh: 关于物化视图，哪些说法是正确的？
+        optionsZh:
+          - 它们处理插入源表的数据块
+          - 创建它们不会填充历史行
+          - 带 -State 和 -Merge 的 AggregatingMergeTree 支持部分聚合
+          - 它们可以取代目标表对 ORDER BY 的需求
+        explanationZh: 物化视图变换新的插入，需要显式回填，聚合状态在查询时被合并。目标表仍然需要合适的 ORDER BY。
+      - sortOrder: 3
+        promptZh: 网络超时后的重试正在产生重复行。最好的修复是什么？
+        optionsZh:
+          - 为每个重试批次发送稳定的 insert_deduplication_token
+          - 在没有版本列的情况下把表切换成 ReplacingMergeTree
+          - 每次插入后执行 OPTIMIZE TABLE
+          - 只在看板查询里去重
+        explanationZh: 去重令牌让重试批次幂等。每次插入后 optimize 代价高昂，而只在看板去重会让重复数据留在其他所有地方。
+
+  - moduleCode: clickhouse
+    sortOrder: 5
+    titleZh: 运维、留存与成本控制
+    subtitleZh: "让集群保持“无聊”"
+    contentMdZh: |
+      ## 为下一年运维，而不是为下一次演示
+
+      分析型集群通常是缓慢地失败的：磁盘写满、parts 成倍增加、合并落后，而某个团队的临时
+      查询消耗掉共享预算。
+
+      ### 用 TTL 做留存
+
+      - 为每张表定义 TTL：`TTL event_date + INTERVAL 90 DAY DELETE`。
+      - 对旧数据分层：`TTL event_date + INTERVAL 30 DAY TO VOLUME 'cold'`。
+      - 用 `TO DISK`/`TO VOLUME` 或分层存储把非常旧的数据迁移到对象存储。
+      - TTL 是异步的——监控 `system.parts` 以确认过期确实在执行。
+
+      ### 磁盘、内存与合并
+
+      - 按分区观察 `system.parts`，并观察 `system.merges` 中长时间运行的合并。
+      - 设置好 `max_bytes_before_external_group_by` 和 `..._order_by`，让大型聚合溢写到磁盘，
+        而不是触发 OOM 被杀。
+      - 按用户或工作负载类别使用 `max_memory_usage` 和资源配额。
+      - 审视压缩编解码器（`ZSTD`、`Delta`、`DoubleDelta`）——存储成本往往由少数几个宽列主导。
+
+      ### 查询治理
+
+      - 用资源配额把交互式看板与批量 ETL 分开。
+      - 对面向用户的端点使用 `max_execution_time` 和 `max_result_rows`。
+      - 打开查询日志，每周审视消耗最大的用户。
+      - 在 API 层限制 `SELECT *`；投影和视图只暴露所需的列。
+
+      ### 备份、升级与故障演练
+
+      - 用 `BACKUP`/`RESTORE` 备份到对象存储；要测试恢复，而不只是备份。
+      - 一次升级一个副本，并在继续之前观察复制延迟。
+      - 每季度执行一次副本故障和磁盘写满演练。
+      - 记录运行手册：谁负责报警、他们检查什么、以及如何安全地暂停摄入。
+
+      一个成熟的 ClickHouse 部署是靠"无聊"的周来衡量，而不是基准测试截图。
+    keyTakeawaysZh:
+      - TTL 和分层存储控制留存与存储成本。
+      - 内存限制和溢写能防止大型聚合触发 OOM。
+      - 资源配额把看板与 ETL 工作负载分开。
+      - 备份、升级与故障演练是运行模型的一部分。
+    practice:
+      - sortOrder: 1
+        promptZh: 哪些杠杆能在不丢弃所需数据的前提下降低 ClickHouse 存储成本？
+        optionsZh:
+          - 让数据过期或迁移到冷卷的 TTL 规则
+          - 对宽列使用更好的压缩编解码器
+          - 增加小分区的数量
+          - 对很少读取的数据使用到对象存储的分层存储
+        explanationZh: 留存、压缩和分层都能降低成本。更多微小的分区只会增加开销。
+      - sortOrder: 2
+        promptZh: 一个大型 GROUP BY 查询因 OOM 被杀。哪些设置应首先起作用？
+        optionsZh:
+          - max_bytes_before_external_group_by，让聚合溢写到磁盘
+          - 与查询画像匹配的每用户内存配额
+          - 禁用查询日志以释放内存
+          - 增加分区以并行化读取
+        explanationZh: 外部聚合和符合实际的内存配额能保护节点。查询日志不是内存的主要消耗者，增加分区也无法解决内存问题。
+      - sortOrder: 3
+        promptZh: 对于生产环境的 ClickHouse 集群，哪些运维实践是应该具备的？
+        optionsZh:
+          - 测试从备份恢复，而不只是做备份
+          - 在副本之间检查复制延迟的滚动升级
+          - 每季度进行故障与磁盘写满演练
+          - 删除运行手册以鼓励即兴发挥
+        explanationZh: 恢复测试、受控的滚动升级和演练是核心的运维卫生。
