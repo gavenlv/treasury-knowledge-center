@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { api } from '../lib/api'
 import type { PracticeCheckResponse } from '../lib/types'
-import { accentOf, cn } from '../lib/ui'
+import { accentOf, cn, levelLabel } from '../lib/ui'
 import { useI18n } from '../i18n'
 import { Markdown } from '../components/Markdown'
 import { ProgressRing } from '../components/ProgressRing'
@@ -156,6 +156,7 @@ export function LessonPage() {
               <span className="chip">
                 <Clock className="size-3" /> {t('{count} min', { count: data.estimatedMinutes })}
               </span>
+              {levelLabel(data.level) && <span className="chip">{t(levelLabel(data.level)!)}</span>}
               <span className="chip">
                 <Target className="size-3" /> {t('{count} knowledge checks', { count: data.practiceQuestions.length })}
               </span>

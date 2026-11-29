@@ -34,6 +34,7 @@ public final class LearningDtos {
             CatalogDtos.VideoDto video,
             List<String> keyTakeaways,
             int estimatedMinutes,
+            String level,
             String status,
             int practiceScore,
             int practiceTotal,

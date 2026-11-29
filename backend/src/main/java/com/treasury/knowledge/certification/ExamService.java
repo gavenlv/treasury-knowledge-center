@@ -120,6 +120,9 @@ public class ExamService {
 
         ExamDtos.CertificationCard card = toCard(certification, moduleMap, trackMap, lessonsByModule,
                 progressByLesson, badgesByCert, userAttempts, Instant.now());
+        String prerequisite = certification.getLevel() == null
+                ? "All lessons and knowledge checks in the module"
+                : "All " + levelLabel(certification.getLevel()) + "-level lessons and knowledge checks";
         List<String> rules = List.of(
                 "Timed, closed-book assessment — the timer starts as soon as you begin.",
                 "Every question is multiple-select. Select all correct options; partial matches score zero.",
@@ -127,7 +130,7 @@ public class ExamService {
                         + " questions in " + certification.getDurationMinutes() + " minutes.",
                 "A pass issues a badge valid for " + certification.getValidMonths()
                         + " months. New versions supersede older badges.",
-                "All lessons and knowledge checks in the module must be completed before you can start."
+                prerequisite + " must be completed before you can start."
         );
         List<ExamDtos.AttemptBrief> history = userAttempts.stream()
                 .filter(attempt -> attempt.getCertificationId().equals(certificationId))
@@ -316,7 +319,8 @@ public class ExamService {
     }
 
     private void ensureEligible(Certification certification, UUID userId) {
-        List<Lesson> moduleLessons = lessons.findByModuleIdOrderBySortOrderAsc(certification.getModuleId());
+        List<Lesson> moduleLessons = requiredLessons(certification,
+                lessons.findByModuleIdOrderBySortOrderAsc(certification.getModuleId()));
         Map<UUID, LessonProgress> progressByLesson = progressRepository.findByUserId(userId).stream()
                 .collect(Collectors.toMap(LessonProgress::getLessonId, item -> item));
         if (moduleLessons.isEmpty()) {
@@ -325,8 +329,8 @@ public class ExamService {
         for (Lesson lesson : moduleLessons) {
             LessonProgress progress = progressByLesson.get(lesson.getId());
             if (progress == null || progress.getStatus() != ProgressStatus.COMPLETED) {
-                throw ApiException.conflict("prerequisites_incomplete",
-                        "Complete every lesson and knowledge check in the module first.");
+                throw ApiException.conflict("prerequisites_incomplete", "Complete every lesson and knowledge check "
+                        + "in the module up to the " + levelLabel(certification.getLevel()) + " level first.");
             }
         }
         Instant now = Instant.now();
@@ -348,7 +352,8 @@ public class ExamService {
                                               Instant now) {
         LearningModule module = moduleMap.get(certification.getModuleId());
         Track track = module == null ? null : trackMap.get(module.getTrackId());
-        List<Lesson> moduleLessons = lessonsByModule.getOrDefault(certification.getModuleId(), List.of());
+        List<Lesson> moduleLessons = requiredLessons(certification,
+                lessonsByModule.getOrDefault(certification.getModuleId(), List.of()));
         boolean allCompleted = !moduleLessons.isEmpty() && moduleLessons.stream().allMatch(lesson -> {
             LessonProgress progress = progressByLesson.get(lesson.getId());
             return progress != null && progress.getStatus() == ProgressStatus.COMPLETED;
@@ -378,7 +383,8 @@ public class ExamService {
         if (!active) {
             reason = "This version is no longer active.";
         } else if (!allCompleted) {
-            reason = "Complete all lessons and knowledge checks in the module to unlock the exam.";
+            reason = "Complete all " + levelLabel(certification.getLevel())
+                    + "-level lessons and knowledge checks in the module to unlock the exam.";
         } else if (passed) {
             reason = "You already hold an active badge for this version.";
         }
@@ -394,9 +400,48 @@ public class ExamService {
                 track == null ? null : track.getCode(), track == null ? null : track.getName(),
                 track == null ? null : track.getAccent(), certification.getPassScore(),
                 certification.getQuestionCount(), certification.getDurationMinutes(), certification.getValidMonths(),
-                certification.getLifecycleStatus().name(), userState, certification.getTitleZh(),
+                certification.getLifecycleStatus().name(), certification.getLevel(), userState,
+                certification.getTitleZh(),
                 certification.getDescriptionZh(), module == null ? null : module.getTitleZh(),
                 track == null ? null : track.getNameZh());
+    }
+
+    /**
+     * A level-scoped certification only requires lessons up to (and including) its own level.
+     * Certifications without a level keep requiring the whole module.
+     */
+    private static List<Lesson> requiredLessons(Certification certification, List<Lesson> moduleLessons) {
+        String level = certification.getLevel();
+        if (level == null || level.isBlank()) {
+            return moduleLessons;
+        }
+        int ceiling = levelOrdinal(level);
+        List<Lesson> scoped = moduleLessons.stream()
+                .filter(lesson -> levelOrdinal(lesson.getLevel()) <= ceiling)
+                .toList();
+        return scoped.isEmpty() ? moduleLessons : scoped;
+    }
+
+    private static int levelOrdinal(String level) {
+        if (level == null) {
+            return 2;
+        }
+        return switch (level.toUpperCase()) {
+            case "FOUNDATION" -> 0;
+            case "INTERMEDIATE" -> 1;
+            default -> 2;
+        };
+    }
+
+    private static String levelLabel(String level) {
+        if (level == null || level.isBlank()) {
+            return "required";
+        }
+        return switch (level.toUpperCase()) {
+            case "FOUNDATION" -> "Foundation";
+            case "INTERMEDIATE" -> "Intermediate";
+            default -> "Advanced";
+        };
     }
 
     private static ExamDtos.StartAttemptResponse toStartResponse(ExamAttempt attempt, Certification certification) {

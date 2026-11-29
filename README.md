@@ -6,8 +6,8 @@
 
 ## 功能
 
-- **学习路径**：3 条 track / 14 个模块 / 35 个课时，支持顺序学习与进度追踪。
-- **ClickHouse 高级培训**：12 课 / 约 5 小时，覆盖 MergeTree 家族、完整 DDL、多副本 Keeper 集群、分片、摄入工程、查询与物化视图、无 mutation 建模、RBAC/TLS、可观测性与生产反模式；配套 60 题题库。
+- **学习路径**：3 条 track / 14 个模块 / 37 个课时，支持顺序学习与进度追踪。
+- **ClickHouse 三级培训**：14 课（基础 4 / 进阶 5 / 高级 5），约 7 小时，图文并茂——parts 磁盘布局、后台合并、分区裁剪、副本拓扑、分片执行、摄入管道、物化视图、mutation 重写与 TLS 握手均配有 Mermaid 图；覆盖 MergeTree 家族、完整 DDL、多副本 Keeper 集群、分片、摄入工程、查询与物化视图、无 mutation 建模、RBAC/TLS、可观测性与生产反模式。配套三个级别认证：基础（15 题库抽 10）、进阶（18 题库抽 12）、高级（60 题库抽 20）。
 - **交互式学习**：每个知识点配练习题，多选即时判分并给出正确选项与解析；练习全部答对才能完成课时。
 - **视频型内容**：Business Knowledge 课时以专家视频摘要 + 原视频链接为主，按模块组织。
 - **认证考试**：限时、闭卷、全多选题；每次从题库按固定数量抽题，并按 attempt 稳定地打乱选项顺序；倒计时、题目调色板、草稿本地保存、到时自动交卷。
@@ -16,7 +16,7 @@
 - **成绩与复盘**：分数、通过线、逐题对比（你的选择 vs 正确答案）、解析。
 - **徽章与版本治理**：认证 `code + version` 唯一；新版本 ACTIVE 后旧徽章自动 `SUPERSEDED`，超过有效期 `EXPIRED`，可重考续期。
 - **组织洞察**：按部门/小组的认证覆盖、通过率、徽章数、临期名单、最近考试。
-- **演示数据**：18 个用户、104 道考试题、9 个认证版本（含已退役旧版本），启动时幂等写入。
+- **演示数据**：18 个用户、137 道考试题、11 个认证版本（含已退役旧版本），启动时幂等写入。
 
 ## 技术栈
 
@@ -145,7 +145,7 @@ cd backend && mvn test
 cd frontend && npm test
 ```
 
-后端验收覆盖：登录与权限、双语课时、练习判分、课时完成门槛、考试抽题（IRRBB 15 抽 10、ClickHouse 60 抽 20）、
+后端验收覆盖：登录与权限、双语课时、练习判分、课时完成门槛、考试抽题（IRRBB 15 抽 10；ClickHouse 基础 15 抽 10、进阶 18 抽 12、高级 60 抽 20）、
 选项顺序稳定、交卷判分、徽章签发、越权访问与管理员统计。
 
 ## 题库与双语内容维护
@@ -154,7 +154,7 @@ cd frontend && npm test
   - `questionCount` 控制每场考试从题库抽取的题数（小于 `questions` 数量时即抽样）；
   - 每道题可写 `lessonOrder: N`，指向该模块第 N 个课时，考试页据此显示“学习材料”链接。
 - 中英文覆盖层在 `backend/src/main/resources/seed/i18n-zh-*.yaml`，按 `code/version/sortOrder` 幂等匹配。
-- IRRBB（题库 15 题、抽 10 题）与 ClickHouse 高级（12 课、题库 60 题、抽 20 题，版本 `2.0`）均含完整课时、练习与认证题；ClickHouse 方向覆盖 MergeTree 家族、全量 DDL、多副本与 Keeper、分片与 GLOBAL join、批量/异步/Kafka 摄入、查询与物化视图、mutation 规避、RBAC 与 TLS（含本地自签名证书）、系统表运维与生产反模式。
+- IRRBB（题库 15 题、抽 10 题）与 ClickHouse 三级认证——基础 `CLICKHOUSE-FOUNDATION`（题库 15、抽 10）、进阶 `CLICKHOUSE-INTERMEDIATE`（题库 18、抽 12）、高级 `CLICKHOUSE` `2.0`（题库 60、抽 20）——均含完整课时、练习与认证题。ClickHouse 方向共 14 课，每课中英文正文都内嵌 Mermaid 图；课时带 `level`（Foundation / Intermediate / Advanced），考试按级别只要求完成对应级别及以下的课时。高级方向覆盖 MergeTree 家族、全量 DDL、多副本与 Keeper、分片与 GLOBAL join、批量/异步/Kafka 摄入、查询与物化视图、mutation 规避、RBAC 与 TLS（含本地自签名证书）、系统表运维与生产反模式。
 
 ## 部署到 GKE
 

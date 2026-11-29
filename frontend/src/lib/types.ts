@@ -81,6 +81,7 @@ export interface LessonCard {
   title: string
   subtitle?: string | null
   estimatedMinutes: number
+  level: string
   status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
   hasVideo: boolean
   videoSpeaker?: string | null
@@ -142,6 +143,7 @@ export interface LessonDetail {
   video?: VideoDto | null
   keyTakeaways: string[]
   estimatedMinutes: number
+  level: string
   status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
   practiceScore: number
   practiceTotal: number
@@ -212,6 +214,7 @@ export interface CertificationCard {
   durationMinutes: number
   validMonths: number
   status: string
+  level?: string | null
   userState: UserCertState
   titleZh?: string | null
   descriptionZh?: string | null
@@ -353,6 +356,28 @@ export interface Overview {
   badges: BadgeDto[]
   expiringSoon: ExpiringBadge[]
   certifications: CertificationCard[]
+}
+
+export interface SearchHit {
+  type: 'lesson' | 'module' | 'certification' | string
+  title: string
+  titleZh?: string | null
+  snippet?: string | null
+  snippetZh?: string | null
+  moduleId?: string | null
+  moduleCode?: string | null
+  moduleTitle?: string | null
+  moduleTitleZh?: string | null
+  trackName?: string | null
+  trackNameZh?: string | null
+  lessonId?: string | null
+  certificationId?: string | null
+  level?: string | null
+}
+
+export interface SearchResponse {
+  query: string
+  hits: SearchHit[]
 }
 
 export interface AdminKpis {

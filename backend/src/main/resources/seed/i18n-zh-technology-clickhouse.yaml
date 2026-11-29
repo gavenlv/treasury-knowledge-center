@@ -1,9 +1,111 @@
 lessons:
+
   - moduleCode: clickhouse
     sortOrder: 1
+    titleZh: ClickHouse 是什么——以及何时使用
+    subtitleZh: 用最直白的话讲列式分析
+    contentMdZh: |
+      ```mermaid
+      flowchart LR
+        A[原始事件、日志、指标] --> B[批式或流式摄入]
+        B --> C[(ClickHouse MergeTree)]
+        C --> D[亚秒级聚合]
+        D --> E[看板与 API]
+        F[单行更新与 OLTP 事务] -.->|并不合适| C
+      ```
+
+      ## 一句话，然后是它的所有推论
+
+      ClickHouse 是一个**列式存储、面向 SQL 的分析型数据库**，为**大量追加写入 + 大量聚合查询**而生。
+      你成批写入事件、日志、指标或交易数据，再以计数、求和、分位数和时间序列的形式，在数十亿行上读回来。
+
+      其他一切特性都来自三个设计选择：
+
+      - **每一列单独存储。** 查询只涉及 200 列中的 3 列时，大致只读这 3 列对应的字节，而不是 200 列。
+      - **磁盘上的数据不可变。** 一次插入创建一个新 part；后台合并把 parts 重写成更大、已排序的 parts。
+        不存在就地更新行。
+      - **排序顺序就是索引。** `ORDER BY` 决定每个 part 内行的排列方式，因此范围过滤和时间窗口很便宜，
+        而随机点查并不便宜。
+
+      ## 什么时候 ClickHouse 是对的工具
+
+      | 信号 | 为什么适合 |
+      | --- | --- |
+      | 数十亿行、跨越较长时间范围的聚合 | 列式扫描加稀疏索引，读取量远低于行存 |
+      | 高写入速率、以追加为主 | 批量写入形成 part 是天然路径 |
+      | 看板与 API 要求亚秒级延迟 | 预聚合与向量化执行让延迟可预期 |
+      | 反规范化的宽事件表 | 不需要以大量 JOIN 换取范式 |
+      | 流式数据的实时分析 | Kafka 与异步插入可以持续落地数据 |
+
+      ## 什么时候它并不合适
+
+      - **OLTP**：单行更新、事务、唯一约束、外键。请使用行存。
+      - **按随机键频繁点查**：稀疏索引打不过 B 树。
+      - **以修改为主的状态**：`ALTER UPDATE`/`DELETE` 是后台重写，不是廉价的行修改。用
+        `ReplacingMergeTree` 建模最新状态。
+      - **跨多张表的复杂临时 JOIN**：先做反规范化、预连接，或把 JOIN 留在源系统。
+
+      > 经验法则：如果负载是"写很多、一次读很多行"，ClickHouse 很合适；如果是"一次读写一行"，它不合适。
+
+      ## 后续课程的心智模型
+
+      ClickHouse 集群的结构是：数据库 → 表 → **part** → **granule** → 磁盘上的列。
+      复制在副本之间拷贝 parts；分片把 parts 分散到多个分片。后续每一课（DDL、摄入、调优、运维）
+      都是这个模型推出来的结果。
+    keyTakeawaysZh:
+      - ClickHouse 擅长大量追加写入的数据以及以聚合为主的查询。
+      - 列单独存储，因此宽表上的窄查询很便宜。
+      - 不可变性加后台合并，替代了就地更新。
+      - 点更新、OLTP 事务和随机单行点查并不适合。
+      - part/granule 模型解释了后面的复制、分片与调优。
+    practice:
+      - sortOrder: 1
+        promptZh: 哪些负载适合 ClickHouse？
+        optionsZh:
+          - 在时间窗口上聚合数十亿事件行
+          - 来自应用或 Kafka 的高速率追加写入
+          - 带外键约束的单行 OLTP 更新
+          - 在反规范化宽表上做亚秒级看板查询
+        explanationZh: ClickHouse 面向追加型分析与宽表聚合。事务型单行负载属于行存数据库。
+      - sortOrder: 2
+        promptZh: 为什么从 200 列的表里只查 3 列相对便宜？
+        optionsZh:
+          - 因为列分别存储，只读取那几列
+          - 因为所有查询都由内存提供结果
+          - 因为主索引为每一行都保存条目
+          - 因为后台合并会删除不用的列
+        explanationZh: 列式存储意味着未涉及的列完全不会被读取。索引是稀疏的，合并也不会删除模式中已定义的列。
+      - sortOrder: 3
+        promptZh: 关于 ClickHouse 数据不可变性，哪些说法正确？
+        optionsZh:
+          - 每次 INSERT 都会创建一个新的不可变 part
+          - 后台合并会把 parts 重写成更大且已排序的 parts
+          - UPDATE 会就地修改已有 part 中的字节
+          - 追加式建模可以避免昂贵的重写
+        explanationZh: part 不可变，合并会重写它们。不存在就地更新，推荐使用追加式引擎。
+
+  - moduleCode: clickhouse
+    sortOrder: 2
     titleZh: MergeTree 家族与物理存储
     subtitleZh: parts、granule、mark 与合并
     contentMdZh: |
+      ```mermaid
+      flowchart TB
+        subgraph T["表 analytics.events 的磁盘结构"]
+          subgraph P1["分区 202601"]
+            A1["part all_1_1_0<br/>每列一个文件 + .mrk + primary.idx"]
+            A2["part all_2_2_0<br/>不可变、已排序"]
+          end
+          subgraph P2["分区 202602"]
+            B1["part all_3_3_0"]
+          end
+        end
+        A1 --> M[["后台合并"]]
+        A2 --> M
+        M --> A3["part all_1_2_1<br/>更大且已排序"]
+        A3 --> P1
+      ```
+
       ## 一张表就是一组不可变的 parts 目录
 
       MergeTree 表在磁盘上是一个目录。每次插入都会创建一个新的 **part**（子目录）。后台合并会把
@@ -76,10 +178,22 @@ lessons:
         explanationZh: FINAL 正确但读取更多。后台合并仍会运行；让看板保持廉价通常靠预折叠表。
 
   - moduleCode: clickhouse
-    sortOrder: 2
+    sortOrder: 3
     titleZh: Schema 设计、数据类型与编解码器
     subtitleZh: 只为真正需要的字节付费
     contentMdZh: |
+      ```mermaid
+      flowchart LR
+        V["插入的一行"] --> C1["event_time DateTime64(3)<br/>DoubleDelta + ZSTD"]
+        V --> C2["user_id UInt64<br/>Delta + ZSTD"]
+        V --> C3["country LowCardinality(String)<br/>字典编码"]
+        V --> C4["amount Decimal(18,4)<br/>ZSTD(3)"]
+        C1 --> F[("每列一个压缩文件")]
+        C2 --> F
+        C3 --> F
+        C4 --> F
+      ```
+
       ## 类型是存储决策
 
       ClickHouse 独立存储每一列，因此错误的类型选择会在每次读取、每次合并和每次备份中付出代价。
@@ -166,10 +280,114 @@ lessons:
         explanationZh: 编解码器是列级的，可以用 MODIFY COLUMN 修改，无需删表。
 
   - moduleCode: clickhouse
-    sortOrder: 3
+    sortOrder: 4
+    titleZh: 查询基础：SELECT、过滤与聚合
+    subtitleZh: 读懂执行计划，而不只是结果
+    contentMdZh: |
+      ```mermaid
+      flowchart LR
+        SQL[SQL 文本] --> Parse[解析与语义分析]
+        Parse --> Plan[查询执行流水线]
+        Plan --> Prune[分区裁剪 + 稀疏索引]
+        Prune --> Read[向量化列读取]
+        Read --> Agg[各线程局部聚合]
+        Agg --> Merge[合并状态并格式化]
+      ```
+
+      ## 一条 ClickHouse 查询的形状
+
+      几乎所有分析查询都是一条流水线：**过滤 → 分组 → 聚合 → 排序 → 限制**。ClickHouse 以向量化、
+      多线程的流水线执行它，只读取过滤条件可能需要的列与 granule。
+
+      ## 过滤：WHERE 与 PREWHERE
+
+      两者都过滤行，但发生的位置不同：
+
+      - `PREWHERE` 在其他列被读取**之前**执行，非常适合键列上廉价且高选择性的条件（时间、租户、状态）。
+      - `WHERE` 在整行组装完成后执行。ClickHouse 常会自动下推条件，但显式写出能表达意图。
+
+      ```sql
+      SELECT
+          toStartOfHour(event_time) AS hour,
+          count()                   AS events,
+          uniqExact(user_id)        AS users
+      FROM analytics.events
+      PREWHERE event_date = today() - 1
+      WHERE  status = 'settled'
+      GROUP BY hour
+      ORDER BY hour
+      ```
+
+      ## 值得记住的聚合函数
+
+      | 函数 | 提供什么 | 注意点 |
+      | --- | --- | --- |
+      | `count()` | 组内行数 | 便宜且精确 |
+      | `sum`、`avg` | 可加指标与平均值 | 对预聚合状态求 `avg` 要用状态函数 |
+      | `uniqExact` | 精确去重计数 | 内存随基数增长 |
+      | `uniq` | 近似去重计数 | 快，误差小 |
+      | `quantile(0.95)(x)` | 分位数 | 各看板保持一致的分位水平 |
+      | `argMax(value, ts)` | 每个键的最新值 | 适合"当前状态"行 |
+
+      ## 读懂 `EXPLAIN` 的结果
+
+      `EXPLAIN indexes = 1` 会打印裁剪掉了多少个 part 和 granule。如果日期范围查询扫描了所有 part，
+      说明过滤条件与 `PARTITION BY` 不对齐；如果读取了所有 granule，说明与 `ORDER BY` 不对齐。
+      先修数据模型，再考虑加机器。
+
+      ## 两个能避免大多数意外的好习惯
+
+      1. **只选需要的列。** 在 200 列的表上 `SELECT *` 是最常见的意外成本。
+      2. **先按排序键过滤。** 时间范围查询应当约束 `ORDER BY` 的首列，让分区裁剪和稀疏索引都发挥作用。
+    keyTakeawaysZh:
+      - 查询是向量化流水线：过滤、分组、聚合、排序、限制。
+      - PREWHERE 在组装整行之前过滤，从而少读列。
+      - 近似聚合（uniq、分位数）用少量精度换取大幅提速。
+      - EXPLAIN indexes = 1 显示分区与 granule 裁剪是否真的发生。
+      - 时间范围查询要按 ORDER BY 首列过滤。
+    practice:
+      - sortOrder: 1
+        promptZh: 关于 PREWHERE 的哪些说法正确？
+        optionsZh:
+          - 它在读取无关列之前先过滤行
+          - 它适合键列上高选择性的条件
+          - 它替代聚合查询中的 GROUP BY
+          - ClickHouse 可以自动把合适的 WHERE 条件前移为 PREWHERE
+        explanationZh: PREWHERE 是读取路径上的前置过滤器，与分组无关；优化器也能自行把条件前移。
+      - sortOrder: 2
+        promptZh: 看板需要去重用户数，要求延迟极低且能容忍很小误差。哪个函数最合适？
+        optionsZh:
+          - uniq
+          - uniqExact
+          - groupArray
+          - argMax
+        explanationZh: uniq 是近似去重计数；uniqExact 精确但占内存更多，另外两个函数回答的是完全不同的问题。
+      - sortOrder: 3
+        promptZh: EXPLAIN indexes = 1 显示一个按日期过滤的查询扫描了所有 part 和 granule。应先检查什么？
+        optionsZh:
+          - 过滤列是否与 PARTITION BY 以及 ORDER BY 首列对齐
+          - 服务端是否需要更多 CPU
+          - 是否应该加 FINAL
+          - 表是否应该改用 Nullable 列
+        explanationZh: 没有裁剪说明谓词与分区及排序模型不匹配。加机器、FINAL 和 Nullable 都解决不了这一点。
+
+  - moduleCode: clickhouse
+    sortOrder: 5
     titleZh: 完整 DDL 面面观
     subtitleZh: 表、分区、索引、投影与 TTL
     contentMdZh: |
+      ```mermaid
+      flowchart TB
+        DB[("数据库")] --> T["表"]
+        T --> ORD["ORDER BY / PRIMARY KEY"]
+        T --> PART["PARTITION BY"]
+        T --> IDX["跳数索引"]
+        T --> PROJ["投影"]
+        T --> TTL["TTL 规则"]
+        T --> ENG["引擎参数"]
+        ENG --> REP["副本或分布式封装"]
+      ```
+
       ## 数据库与表
 
       ```sql
@@ -281,184 +499,22 @@ lessons:
         explanationZh: 替换、交换和 detach 都是元数据级操作。TRUNCATE 按分区丢弃数据，而不是逐行处理。
 
   - moduleCode: clickhouse
-    sortOrder: 4
-    titleZh: 复制与多副本集群
-    subtitleZh: Keeper、quorum 与诚实的故障切换
-    contentMdZh: |
-      ## 复制到底做了什么
-
-      在一个分片内，多个副本各自持有同一份完整数据。复制保护可用性和读吞吐，通过 **ClickHouse
-      Keeper**（或 ZooKeeper）协调，Keeper 只保存元数据和复制日志——绝不保存表数据本身。
-
-      ```sql
-      CREATE TABLE analytics.events ON CLUSTER main
-      (
-          event_date Date,
-          event_time DateTime64(3),
-          merchant_id UUID
-      )
-      ENGINE = ReplicatedMergeTree('/clickhouse/tables/{shard}/analytics/events', '{replica}')
-      PARTITION BY toYYYYMM(event_date)
-      ORDER BY (event_date, merchant_id, event_time);
-      ```
-
-      路径在所有副本上必须相同且每张表唯一；`{shard}` 和 `{replica}` 来自服务器宏。路径写错会创建
-      两个独立的复制组，并悄悄发生分歧。
-
-      ### 插入路径
-
-      1. 任意副本接受插入并写入本地 part。
-      2. 它在 Keeper 中登记该 part。
-      3. 其他副本通过网络拉取该 part 并在本地加入。
-
-      当集群配置中 `internal_replication = true` 时，`Distributed` 表每个分片只写一个副本，由复制
-      负责扩散。这是正确的生产设置。
-
-      ### Quorum 与读己之写
-
-      - `insert_quorum = 2`（或 `'auto'`）让插入等到 part 落到指定数量的副本上。它能防止节点宕机时
-        丢失已确认的写入。
-      - `insert_quorum_timeout` 限制等待时间；超时会让写入处于不确定状态，因此生产者需要去重令牌。
-      - 默认读是最终一致的。`select_sequential_consistency = 1` 把读取限制在已拥有 quorum 提交
-        part 的副本上，代价是延迟与可用性。
-
-      ### 副本健康与恢复
-
-      `system.replicas` 暴露 `queue_size`、`absolute_delay`、`is_readonly`、`last_queue_update`
-      和错误计数。`system.replication_queue` 显示队列中的具体动作。
-
-      - `SYSTEM SYNC REPLICA db.table` 等待副本处理完整个队列。
-      - `SYSTEM RESTART REPLICA db.table` 重新初始化复制会话。
-      - `SYSTEM RESTORE REPLICA db.table` 重新挂接本地元数据丢失的副本，用增量拉取代替全量拷贝。
-
-      绝不要为了"修复"复制而删除 Keeper 路径；那会让副本永久脱离。
-
-      ### 分布式 DDL
-
-      `ON CLUSTER` 把 DDL 任务写入 Keeper，各节点分别应用。观察 `system.distributed_ddl_queue`
-      发现卡住的节点。DDL 时宕机的节点会在恢复后收到任务，因此要监控而不是盲目重跑。
-
-      ### Keeper 容量规划
-
-      运行 3 或 5 个 Keeper 节点（奇数 quorum），放在专用小机器上，或仅在可接受爆炸半径时才与
-      server 混部。使用低延迟存储并观察请求延迟；Keeper 出问题会同时冻结复制和 DDL。
-    keyTakeawaysZh:
-      - 复制在分片内拷贝数据；Keeper 保存元数据和复制日志。
-      - Keeper 路径与宏定义复制组——路径写错会悄悄分叉。
-      - insert_quorum 保护已确认写入；顺序一致性换来读己之写。
-      - 监控队列深度、绝对延迟和只读副本，而不只是进程存活。
-      - 用 ON CLUSTER 或 Replicated 数据库做 DDL，并观察分布式 DDL 队列。
-    practice:
-      - sortOrder: 1
-        promptZh: 关于 ReplicatedMergeTree 的哪些说法是正确的？
-        optionsZh:
-          - 副本协调元数据保存在 ClickHouse Keeper 中
-          - 其他副本会通过网络拉取新插入的 parts
-          - 每次插入都必须发往固定的 leader 副本
-          - Keeper 路径加宏共同标识复制组
-        explanationZh: Keeper 保存元数据；任意副本都能接受写入，其他副本拉取 part。不存在固定写 leader。
-      - sortOrder: 2
-        promptZh: 一次读取必须看到同一客户端刚刚确认的写入。哪些做法适用？
-        optionsZh:
-          - 为该读取设置 select_sequential_consistency = 1
-          - 接受额外的读取延迟作为代价
-          - 设置 insert_quorum = 1 以保证所有地方可见
-          - 提高读副本的 max_threads
-        explanationZh: 顺序一致性把读取限制在已拥有提交 part 的副本上，代价是延迟。quorum 1 和线程数都无法提供读己之写。
-      - sortOrder: 3
-        promptZh: 哪些信号表明副本正在落后？
-        optionsZh:
-          - system.replicas 中 absolute_delay 持续上升
-          - 复制 queue_size 不断增长
-          - Keeper 故障后 is_readonly 变为 true
-          - 服务器上的数据库数量增长
-        explanationZh: 延迟、队列深度和只读状态是领先指标。数据库数量与此无关。
-
-  - moduleCode: clickhouse
-    sortOrder: 5
-    titleZh: 分片、Distributed 表与 join
-    subtitleZh: 扩展容量而不破坏正确性
-    contentMdZh: |
-      ## Distributed 是视图，不是存储
-
-      `Distributed` 表不存数据。它持有集群定义和分片表达式，把查询分发到每个分片的本地表，再合并
-      结果。
-
-      ```sql
-      CREATE TABLE analytics.events_distributed AS analytics.events
-      ENGINE = Distributed('main', 'analytics', 'events', cityHash64(merchant_id));
-      ```
-
-      `sharding_key` 决定一行进入哪个分片。选择高基数、分布均匀、且常出现在过滤条件中的列。
-      低基数键会造成热点分片；随机键能分散写入，但会破坏 join 的同址性。
-
-      ### 分布式查询的正确性规则
-
-      - 普通 `JOIN` **在每个分片上独立**针对本地数据执行。当维度表被分片时，结果会错，而不只是慢。
-      - `GLOBAL JOIN` 和 `GLOBAL IN` 会先把右表发送到每个分片。只要右表不保证同址且完整，就必须使用。
-      - `distributed_product_mode` 控制 `IN`/`JOIN` 与分布式表的行为；只有数据同址时，`local`
-        才是常见的性能选择。
-      - `optimize_skip_unused_shards = 1` 让发起节点在分片键有常量谓词时跳过无关分片。
-      - `max_parallel_replicas` 从多个副本读取同一分片；它有助于大扫描，但会成倍增加负载。
-
-      ### 分片键设计
-
-      1. 均匀分散行——检查实际分片大小，而不只是平均值。
-      2. 把经常 join 的表按同一个键同址。
-      3. 优先使用稳定的业务键，而不是随机 UUID。
-      4. 把键视为不可变：修改意味着重写并重新分布数据。
-
-      ### 实时复杂 join 不是默认选项
-
-      ClickHouse 能 join，但查询时的大事实表对事实表 join 是一次带内存压力的 shuffle，延迟不可预测。
-      对于看板：
-
-      - 广播小维度表（`GLOBAL JOIN`、字典）。
-      - 在摄入时预 join 成宽事实表。
-      - 在物化视图中按看板使用的维度预聚合。
-      - 把大表对大表的 join 放到批处理，而不是 200 毫秒的看板查询里。
-
-      ### 重新分片
-
-      没有在线重新分片。实际路径是用新键建新的 Distributed 表、逐分片回填、验证窗口，然后在应用层
-      原子切换。要在第一次插入前规划，而不是在第一个热点分片出现后。
-    keyTakeawaysZh:
-      - Distributed 表分发查询并合并结果；数据在本地表中。
-      - 普通 join 在每个分片执行，除非同址，否则会静默返回错误聚合。
-      - GLOBAL JOIN / GLOBAL IN 会把右表发往每个分片以保证正确性。
-      - 分片键必须分散负载、同址 join，并被视为不可变。
-      - 避免事实表对事实表的实时 join；改为预 join 或预聚合。
-    practice:
-      - sortOrder: 1
-        promptZh: 关于 Distributed 表的哪些说法是正确的？
-        optionsZh:
-          - 它们本身不存行；数据在本地表中
-          - 分片键决定每一行进入哪个分片
-          - 普通 JOIN 可能逐分片执行并返回错误聚合
-          - 它们要求每个分片保存所有数据的独立副本
-        explanationZh: Distributed 是带分片表达式的逻辑视图，它不会在每个分片复制全部数据。
-      - sortOrder: 2
-        promptZh: 一次跨分片 join 返回的总和偏小。哪些改动能解决根因？
-        optionsZh:
-          - 把 join 改写为 GLOBAL JOIN
-          - 对被过滤的维度使用 GLOBAL IN
-          - 设置 join_use_nulls = 1
-          - 为每个分片增加更多副本
-        explanationZh: 逐分片本地 join 只能看到本地维度行。GLOBAL 变体会广播右表，使每个分片对完整数据做 join。
-      - sortOrder: 3
-        promptZh: 哪些做法可以避免看板中的昂贵实时 join？
-        optionsZh:
-          - 在摄入时把维度反范式化进事实表
-          - 对小型、缓慢变化的维度使用字典
-          - 把一个小维度广播到所有分片
-          - 在每次看板刷新时 shuffle 两个大事实表
-        explanationZh: 预 join、字典和广播维度能让查询时 join 保持小规模。事实表之间的 shuffle 应放在批处理中。
-
-  - moduleCode: clickhouse
     sortOrder: 6
     titleZh: 摄入工程
     subtitleZh: 批量、缓冲、去重与安全回填
     contentMdZh: |
+      ```mermaid
+      flowchart LR
+        App["应用批量写入"] --> Buf["异步插入缓冲"]
+        Kafka["Kafka 或队列引擎"] --> MV["物化视图路由"]
+        Buf --> Part["每次插入生成一个 part"]
+        MV --> Part
+        Part --> Merge["后台合并"]
+        Part --> Dedup{"是否设置去重令牌"}
+        Dedup -->|是| Safe["重试保持幂等"]
+        Dedup -->|否| Retry["重试可能产生重复行"]
+      ```
+
       ## part 压力是第一种失败模式
 
       每次插入至少创建一个 part。每个分区出现成千上万个微小 part 会压垮合并，产生 `Too many parts`
@@ -556,6 +612,16 @@ lessons:
     titleZh: 查询性能与减少读取
     subtitleZh: EXPLAIN、PREWHERE、索引与投影
     contentMdZh: |
+      ```mermaid
+      flowchart TB
+        Q["查询"] --> PRE["PREWHERE：先做廉价且高选择性的过滤"]
+        PRE --> IDX["分区裁剪 + 稀疏索引"]
+        IDX --> COL["只读取涉及的列"]
+        COL --> PROJ{"投影能否覆盖查询"}
+        PROJ -->|能| PJ["读取预聚合投影"]
+        PROJ -->|不能| RAW["读取基表 granule"]
+      ```
+
       ## 性能是读取问题
 
       ClickHouse 快是因为读得少。查询慢时，先弄清它实际读了多少，再改任何参数。
@@ -653,6 +719,14 @@ lessons:
     titleZh: 物化视图与预聚合
     subtitleZh: 写入时付一次，读取时一直便宜
     contentMdZh: |
+      ```mermaid
+      flowchart LR
+        SRC[("源表")] -->|插入数据块| MV["物化视图转换"]
+        MV -->|AggregateFunction 状态| TGT[("目标表")]
+        DASH["看板查询"] --> TGT
+        SRC -.->|查询时不会被读取| MV
+      ```
+
       ## 物化视图是一个插入触发器
 
       在 ClickHouse 中，物化视图对每个新插入的块运行其查询，并把结果写入目标表。它不保存原始行，
@@ -759,9 +833,322 @@ lessons:
 
   - moduleCode: clickhouse
     sortOrder: 9
+    titleZh: 可观测性、备份与运维
+    subtitleZh: 系统表、告警与恢复演练
+    contentMdZh: |
+      ```mermaid
+      flowchart LR
+        CH[("ClickHouse 集群")] --> SYS["system.parts、query_log、metrics"]
+        SYS --> ALERT["Prometheus + Grafana 告警"]
+        CH --> BK["BACKUP 到对象存储"]
+        BK --> DRILL["定期恢复演练"]
+        DRILL --> VERIFY{"行数与校验和一致？"}
+      ```
+
+      ## system schema 是控制面板
+
+      | 表 | 回答的问题 |
+      | --- | --- |
+      | `system.query_log` | 执行了什么、耗时、读取行数与字节、内存、错误 |
+      | `system.query_thread_log` | 查询的逐线程细节 |
+      | `system.parts` | 每个分区的活跃 parts、行数与字节 |
+      | `system.merges` | 合并进度与内存 |
+      | `system.mutations` | mutation 进度、失败与年龄 |
+      | `system.replicas` | 队列大小、延迟与只读状态 |
+      | `system.replication_queue` | 队列中的具体复制动作 |
+      | `system.distributed_ddl_queue` | 集群 DDL 在各节点的状态 |
+      | `system.processes` | 当前运行的查询 |
+      | `system.errors` | 错误计数 |
+      | `system.asynchronous_metrics` | 磁盘、内存等后台指标 |
+
+      `query_log` 会周期性刷新（默认每 7.5 秒），因此刚执行的查询可能还看不到。失败查询会记录异常
+      文本；用它而不是应用日志定位真正原因。
+
+      ### 指标与告警
+
+      导出 `/metrics`（Prometheus），并对以下项告警：
+
+      - 每个分区的活跃 parts（例如超过 300），
+      - 复制的 `absolute_delay` 和 `queue_size`，
+      - mutation 积压和最老 mutation 年龄，
+      - 磁盘剩余空间和合并内存，
+      - Keeper 请求延迟与错误，
+      - 长查询和内存超限异常，
+      - 按生产者统计的插入失败。
+
+      对先于故障出现的症状告警，而不只是"主机宕机"。集群可能活着但不可用。
+
+      ### 备份
+
+      ```sql
+      BACKUP TABLE analytics.events TO S3('https://storage.example/bucket/backups/events', 'key', 'secret');
+      RESTORE TABLE analytics.events FROM S3('...');
+      ```
+
+      `BACKUP`/`RESTORE` 可以指向本地磁盘、S3、GCS 或 Azure。ClickHouse-backup 是常用的增量与定时
+      备份封装。对于复制表，一份副本的备份足以覆盖数据；Keeper 元数据由集群重建。
+
+      **从未恢复过的备份只是希望。** 定期恢复到临时数据库并核对行数与最近分区。
+
+      ### 留存与分层存储
+
+      存储策略把卷映射到磁盘。配合 TTL `TO VOLUME 'cold'`，旧 parts 会迁移到更便宜的存储。再结合
+      `TTL ... DELETE` 做最终过期。移动是异步的；用 `system.parts` 和 `system.moves` 确认。
+
+      ### 升级与容量
+
+      - 一次升级一个副本，并等待复制延迟恢复正常。
+      - 阅读发布说明中的设置和格式变更；先在 staging 验证。
+      - 为合并保留余量：磁盘使用超过约 70%–80% 就是警告。
+      - 用副本扩展读，用分片扩展容量。不要混淆两者。
+
+      ### 资源治理
+
+      设置 `max_concurrent_queries`、每用户内存限制、看板的 `max_execution_time`，并为 ETL 单独
+      设置配额。一个失控查询不应让所有人的集群不可用。
+    keyTakeawaysZh:
+      - query_log、parts、mutations、replicas 和 merges 是任何事故的第一站。
+      - 对 part 数、复制延迟、mutation 积压、磁盘和 Keeper 延迟告警。
+      - 用 BACKUP/RESTORE 或 clickhouse-backup 备份，并定期测试恢复。
+      - TTL 加存储策略实现分层留存。
+      - 逐个副本升级；读扩展用副本，容量扩展用分片。
+    practice:
+      - sortOrder: 1
+        promptZh: 运维事故期间哪些系统表有用？
+        optionsZh:
+          - system.parts 查看 part 数量与大小
+          - system.replicas 和 system.replication_queue 查看复制健康
+          - system.mutations 查看 mutation 积压
+          - system.users 查看查询延迟
+        explanationZh: parts、复制和 mutation 用于诊断。system.users 存用户定义，不是延迟。
+      - sortOrder: 2
+        promptZh: 哪些告警对生产集群有意义？
+        optionsZh:
+          - 每个分区的活跃 parts 超过阈值
+          - 复制 absolute_delay 或 queue_size 上升
+          - 最老未完成 mutation 的年龄
+          - 看板页面访问量
+        explanationZh: part 压力、复制滞后和 mutation 积压先于大多数事故。页面访问量是业务指标。
+      - sortOrder: 3
+        promptZh: 哪些备份实践是正确的？
+        optionsZh:
+          - BACKUP/RESTORE 可以指向对象存储
+          - 应把恢复测试到临时数据库
+          - clickhouse-backup 可以调度增量备份
+          - 有副本就不需要备份
+        explanationZh: 对象存储备份、恢复演练和定时工具都是应有实践。副本保护可用性，但不防逻辑损坏或误删。
+
+  - moduleCode: clickhouse
+    sortOrder: 10
+    titleZh: 复制与多副本集群
+    subtitleZh: Keeper、quorum 与诚实的故障切换
+    contentMdZh: |
+      ```mermaid
+      flowchart TB
+        K[("ClickHouse Keeper 仲裁组")]
+        K --- R1[("副本 1")]
+        K --- R2[("副本 2")]
+        K --- R3[("副本 3")]
+        C["客户端写入"] -->|quorum 写入| R1
+        R1 -->|复制日志| R2
+        R1 -->|复制日志| R3
+      ```
+
+      ## 复制到底做了什么
+
+      在一个分片内，多个副本各自持有同一份完整数据。复制保护可用性和读吞吐，通过 **ClickHouse
+      Keeper**（或 ZooKeeper）协调，Keeper 只保存元数据和复制日志——绝不保存表数据本身。
+
+      ```sql
+      CREATE TABLE analytics.events ON CLUSTER main
+      (
+          event_date Date,
+          event_time DateTime64(3),
+          merchant_id UUID
+      )
+      ENGINE = ReplicatedMergeTree('/clickhouse/tables/{shard}/analytics/events', '{replica}')
+      PARTITION BY toYYYYMM(event_date)
+      ORDER BY (event_date, merchant_id, event_time);
+      ```
+
+      路径在所有副本上必须相同且每张表唯一；`{shard}` 和 `{replica}` 来自服务器宏。路径写错会创建
+      两个独立的复制组，并悄悄发生分歧。
+
+      ### 插入路径
+
+      1. 任意副本接受插入并写入本地 part。
+      2. 它在 Keeper 中登记该 part。
+      3. 其他副本通过网络拉取该 part 并在本地加入。
+
+      当集群配置中 `internal_replication = true` 时，`Distributed` 表每个分片只写一个副本，由复制
+      负责扩散。这是正确的生产设置。
+
+      ### Quorum 与读己之写
+
+      - `insert_quorum = 2`（或 `'auto'`）让插入等到 part 落到指定数量的副本上。它能防止节点宕机时
+        丢失已确认的写入。
+      - `insert_quorum_timeout` 限制等待时间；超时会让写入处于不确定状态，因此生产者需要去重令牌。
+      - 默认读是最终一致的。`select_sequential_consistency = 1` 把读取限制在已拥有 quorum 提交
+        part 的副本上，代价是延迟与可用性。
+
+      ### 副本健康与恢复
+
+      `system.replicas` 暴露 `queue_size`、`absolute_delay`、`is_readonly`、`last_queue_update`
+      和错误计数。`system.replication_queue` 显示队列中的具体动作。
+
+      - `SYSTEM SYNC REPLICA db.table` 等待副本处理完整个队列。
+      - `SYSTEM RESTART REPLICA db.table` 重新初始化复制会话。
+      - `SYSTEM RESTORE REPLICA db.table` 重新挂接本地元数据丢失的副本，用增量拉取代替全量拷贝。
+
+      绝不要为了"修复"复制而删除 Keeper 路径；那会让副本永久脱离。
+
+      ### 分布式 DDL
+
+      `ON CLUSTER` 把 DDL 任务写入 Keeper，各节点分别应用。观察 `system.distributed_ddl_queue`
+      发现卡住的节点。DDL 时宕机的节点会在恢复后收到任务，因此要监控而不是盲目重跑。
+
+      ### Keeper 容量规划
+
+      运行 3 或 5 个 Keeper 节点（奇数 quorum），放在专用小机器上，或仅在可接受爆炸半径时才与
+      server 混部。使用低延迟存储并观察请求延迟；Keeper 出问题会同时冻结复制和 DDL。
+    keyTakeawaysZh:
+      - 复制在分片内拷贝数据；Keeper 保存元数据和复制日志。
+      - Keeper 路径与宏定义复制组——路径写错会悄悄分叉。
+      - insert_quorum 保护已确认写入；顺序一致性换来读己之写。
+      - 监控队列深度、绝对延迟和只读副本，而不只是进程存活。
+      - 用 ON CLUSTER 或 Replicated 数据库做 DDL，并观察分布式 DDL 队列。
+    practice:
+      - sortOrder: 1
+        promptZh: 关于 ReplicatedMergeTree 的哪些说法是正确的？
+        optionsZh:
+          - 副本协调元数据保存在 ClickHouse Keeper 中
+          - 其他副本会通过网络拉取新插入的 parts
+          - 每次插入都必须发往固定的 leader 副本
+          - Keeper 路径加宏共同标识复制组
+        explanationZh: Keeper 保存元数据；任意副本都能接受写入，其他副本拉取 part。不存在固定写 leader。
+      - sortOrder: 2
+        promptZh: 一次读取必须看到同一客户端刚刚确认的写入。哪些做法适用？
+        optionsZh:
+          - 为该读取设置 select_sequential_consistency = 1
+          - 接受额外的读取延迟作为代价
+          - 设置 insert_quorum = 1 以保证所有地方可见
+          - 提高读副本的 max_threads
+        explanationZh: 顺序一致性把读取限制在已拥有提交 part 的副本上，代价是延迟。quorum 1 和线程数都无法提供读己之写。
+      - sortOrder: 3
+        promptZh: 哪些信号表明副本正在落后？
+        optionsZh:
+          - system.replicas 中 absolute_delay 持续上升
+          - 复制 queue_size 不断增长
+          - Keeper 故障后 is_readonly 变为 true
+          - 服务器上的数据库数量增长
+        explanationZh: 延迟、队列深度和只读状态是领先指标。数据库数量与此无关。
+
+  - moduleCode: clickhouse
+    sortOrder: 11
+    titleZh: 分片、Distributed 表与 join
+    subtitleZh: 扩展容量而不破坏正确性
+    contentMdZh: |
+      ```mermaid
+      flowchart TB
+        C["客户端"] --> D["Distributed 表"]
+        D --> S1[("分片 1")]
+        D --> S2[("分片 2")]
+        D --> S3[("分片 3")]
+        S1 --> AGG["每个分片局部聚合"]
+        S2 --> AGG
+        S3 --> AGG
+        AGG --> D
+      ```
+
+      ## Distributed 是视图，不是存储
+
+      `Distributed` 表不存数据。它持有集群定义和分片表达式，把查询分发到每个分片的本地表，再合并
+      结果。
+
+      ```sql
+      CREATE TABLE analytics.events_distributed AS analytics.events
+      ENGINE = Distributed('main', 'analytics', 'events', cityHash64(merchant_id));
+      ```
+
+      `sharding_key` 决定一行进入哪个分片。选择高基数、分布均匀、且常出现在过滤条件中的列。
+      低基数键会造成热点分片；随机键能分散写入，但会破坏 join 的同址性。
+
+      ### 分布式查询的正确性规则
+
+      - 普通 `JOIN` **在每个分片上独立**针对本地数据执行。当维度表被分片时，结果会错，而不只是慢。
+      - `GLOBAL JOIN` 和 `GLOBAL IN` 会先把右表发送到每个分片。只要右表不保证同址且完整，就必须使用。
+      - `distributed_product_mode` 控制 `IN`/`JOIN` 与分布式表的行为；只有数据同址时，`local`
+        才是常见的性能选择。
+      - `optimize_skip_unused_shards = 1` 让发起节点在分片键有常量谓词时跳过无关分片。
+      - `max_parallel_replicas` 从多个副本读取同一分片；它有助于大扫描，但会成倍增加负载。
+
+      ### 分片键设计
+
+      1. 均匀分散行——检查实际分片大小，而不只是平均值。
+      2. 把经常 join 的表按同一个键同址。
+      3. 优先使用稳定的业务键，而不是随机 UUID。
+      4. 把键视为不可变：修改意味着重写并重新分布数据。
+
+      ### 实时复杂 join 不是默认选项
+
+      ClickHouse 能 join，但查询时的大事实表对事实表 join 是一次带内存压力的 shuffle，延迟不可预测。
+      对于看板：
+
+      - 广播小维度表（`GLOBAL JOIN`、字典）。
+      - 在摄入时预 join 成宽事实表。
+      - 在物化视图中按看板使用的维度预聚合。
+      - 把大表对大表的 join 放到批处理，而不是 200 毫秒的看板查询里。
+
+      ### 重新分片
+
+      没有在线重新分片。实际路径是用新键建新的 Distributed 表、逐分片回填、验证窗口，然后在应用层
+      原子切换。要在第一次插入前规划，而不是在第一个热点分片出现后。
+    keyTakeawaysZh:
+      - Distributed 表分发查询并合并结果；数据在本地表中。
+      - 普通 join 在每个分片执行，除非同址，否则会静默返回错误聚合。
+      - GLOBAL JOIN / GLOBAL IN 会把右表发往每个分片以保证正确性。
+      - 分片键必须分散负载、同址 join，并被视为不可变。
+      - 避免事实表对事实表的实时 join；改为预 join 或预聚合。
+    practice:
+      - sortOrder: 1
+        promptZh: 关于 Distributed 表的哪些说法是正确的？
+        optionsZh:
+          - 它们本身不存行；数据在本地表中
+          - 分片键决定每一行进入哪个分片
+          - 普通 JOIN 可能逐分片执行并返回错误聚合
+          - 它们要求每个分片保存所有数据的独立副本
+        explanationZh: Distributed 是带分片表达式的逻辑视图，它不会在每个分片复制全部数据。
+      - sortOrder: 2
+        promptZh: 一次跨分片 join 返回的总和偏小。哪些改动能解决根因？
+        optionsZh:
+          - 把 join 改写为 GLOBAL JOIN
+          - 对被过滤的维度使用 GLOBAL IN
+          - 设置 join_use_nulls = 1
+          - 为每个分片增加更多副本
+        explanationZh: 逐分片本地 join 只能看到本地维度行。GLOBAL 变体会广播右表，使每个分片对完整数据做 join。
+      - sortOrder: 3
+        promptZh: 哪些做法可以避免看板中的昂贵实时 join？
+        optionsZh:
+          - 在摄入时把维度反范式化进事实表
+          - 对小型、缓慢变化的维度使用字典
+          - 把一个小维度广播到所有分片
+          - 在每次看板刷新时 shuffle 两个大事实表
+        explanationZh: 预 join、字典和广播维度能让查询时 join 保持小规模。事实表之间的 shuffle 应放在批处理中。
+
+  - moduleCode: clickhouse
+    sortOrder: 12
     titleZh: Mutation、删除与追加式建模
     subtitleZh: 不重写世界地变更数据
     contentMdZh: |
+      ```mermaid
+      flowchart LR
+        M["ALTER UPDATE 或 DELETE"] --> JOB["mutation 任务"]
+        JOB --> RW["重写所有受影响的 part"]
+        RW --> NEW["生成新 part，旧 part 退休"]
+        ALT["追加式替代方案"] --> REP["ReplacingMergeTree / CollapsingMergeTree"]
+        REP --> COL["在合并时折叠"]
+      ```
+
       ## 为什么 mutation 昂贵
 
       `ALTER TABLE ... UPDATE` 和 `ALTER TABLE ... DELETE` 是 **mutation**。它们不就地编辑行；
@@ -850,10 +1237,19 @@ lessons:
         explanationZh: 轻量删除基于掩码且很快；物理移除发生在合并期间，而不是立即发生。
 
   - moduleCode: clickhouse
-    sortOrder: 10
+    sortOrder: 13
     titleZh: 安全、RBAC 与全链路 TLS
     subtitleZh: 用户、角色、配额与安全连接
     contentMdZh: |
+      ```mermaid
+      flowchart LR
+        CL["客户端或服务"] -->|TLS 1.2 或 1.3| CH[("ClickHouse 服务端")]
+        CA[["企业 CA"]] -.->|校验证书| CL
+        CH --> RBAC["用户、角色、配额"]
+        RBAC --> POL["行策略与列掩码"]
+        RBAC --> QUOTA["查询与资源配额"]
+      ```
+
       ## 用 SQL 做访问控制
 
       现代 ClickHouse 用 SQL 管理用户与授权，而不只依赖 `users.xml`。
@@ -966,108 +1362,21 @@ lessons:
         explanationZh: ClickHouse 支持 SQL 驱动的 RBAC、行策略、配额和设置配置，无需 users.xml。
 
   - moduleCode: clickhouse
-    sortOrder: 11
-    titleZh: 可观测性、备份与运维
-    subtitleZh: 系统表、告警与恢复演练
-    contentMdZh: |
-      ## system schema 是控制面板
-
-      | 表 | 回答的问题 |
-      | --- | --- |
-      | `system.query_log` | 执行了什么、耗时、读取行数与字节、内存、错误 |
-      | `system.query_thread_log` | 查询的逐线程细节 |
-      | `system.parts` | 每个分区的活跃 parts、行数与字节 |
-      | `system.merges` | 合并进度与内存 |
-      | `system.mutations` | mutation 进度、失败与年龄 |
-      | `system.replicas` | 队列大小、延迟与只读状态 |
-      | `system.replication_queue` | 队列中的具体复制动作 |
-      | `system.distributed_ddl_queue` | 集群 DDL 在各节点的状态 |
-      | `system.processes` | 当前运行的查询 |
-      | `system.errors` | 错误计数 |
-      | `system.asynchronous_metrics` | 磁盘、内存等后台指标 |
-
-      `query_log` 会周期性刷新（默认每 7.5 秒），因此刚执行的查询可能还看不到。失败查询会记录异常
-      文本；用它而不是应用日志定位真正原因。
-
-      ### 指标与告警
-
-      导出 `/metrics`（Prometheus），并对以下项告警：
-
-      - 每个分区的活跃 parts（例如超过 300），
-      - 复制的 `absolute_delay` 和 `queue_size`，
-      - mutation 积压和最老 mutation 年龄，
-      - 磁盘剩余空间和合并内存，
-      - Keeper 请求延迟与错误，
-      - 长查询和内存超限异常，
-      - 按生产者统计的插入失败。
-
-      对先于故障出现的症状告警，而不只是"主机宕机"。集群可能活着但不可用。
-
-      ### 备份
-
-      ```sql
-      BACKUP TABLE analytics.events TO S3('https://storage.example/bucket/backups/events', 'key', 'secret');
-      RESTORE TABLE analytics.events FROM S3('...');
-      ```
-
-      `BACKUP`/`RESTORE` 可以指向本地磁盘、S3、GCS 或 Azure。ClickHouse-backup 是常用的增量与定时
-      备份封装。对于复制表，一份副本的备份足以覆盖数据；Keeper 元数据由集群重建。
-
-      **从未恢复过的备份只是希望。** 定期恢复到临时数据库并核对行数与最近分区。
-
-      ### 留存与分层存储
-
-      存储策略把卷映射到磁盘。配合 TTL `TO VOLUME 'cold'`，旧 parts 会迁移到更便宜的存储。再结合
-      `TTL ... DELETE` 做最终过期。移动是异步的；用 `system.parts` 和 `system.moves` 确认。
-
-      ### 升级与容量
-
-      - 一次升级一个副本，并等待复制延迟恢复正常。
-      - 阅读发布说明中的设置和格式变更；先在 staging 验证。
-      - 为合并保留余量：磁盘使用超过约 70%–80% 就是警告。
-      - 用副本扩展读，用分片扩展容量。不要混淆两者。
-
-      ### 资源治理
-
-      设置 `max_concurrent_queries`、每用户内存限制、看板的 `max_execution_time`，并为 ETL 单独
-      设置配额。一个失控查询不应让所有人的集群不可用。
-    keyTakeawaysZh:
-      - query_log、parts、mutations、replicas 和 merges 是任何事故的第一站。
-      - 对 part 数、复制延迟、mutation 积压、磁盘和 Keeper 延迟告警。
-      - 用 BACKUP/RESTORE 或 clickhouse-backup 备份，并定期测试恢复。
-      - TTL 加存储策略实现分层留存。
-      - 逐个副本升级；读扩展用副本，容量扩展用分片。
-    practice:
-      - sortOrder: 1
-        promptZh: 运维事故期间哪些系统表有用？
-        optionsZh:
-          - system.parts 查看 part 数量与大小
-          - system.replicas 和 system.replication_queue 查看复制健康
-          - system.mutations 查看 mutation 积压
-          - system.users 查看查询延迟
-        explanationZh: parts、复制和 mutation 用于诊断。system.users 存用户定义，不是延迟。
-      - sortOrder: 2
-        promptZh: 哪些告警对生产集群有意义？
-        optionsZh:
-          - 每个分区的活跃 parts 超过阈值
-          - 复制 absolute_delay 或 queue_size 上升
-          - 最老未完成 mutation 的年龄
-          - 看板页面访问量
-        explanationZh: part 压力、复制滞后和 mutation 积压先于大多数事故。页面访问量是业务指标。
-      - sortOrder: 3
-        promptZh: 哪些备份实践是正确的？
-        optionsZh:
-          - BACKUP/RESTORE 可以指向对象存储
-          - 应把恢复测试到临时数据库
-          - clickhouse-backup 可以调度增量备份
-          - 有副本就不需要备份
-        explanationZh: 对象存储备份、恢复演练和定时工具都是应有实践。副本保护可用性，但不防逻辑损坏或误删。
-
-  - moduleCode: clickhouse
-    sortOrder: 12
+    sortOrder: 14
     titleZh: 生产手册与反模式
     subtitleZh: 无聊的集群、评审过的设计、演练过的故障
     contentMdZh: |
+      ```mermaid
+      flowchart TD
+        INC["故障或看板变慢"] --> Q1{"单个分区 part 数量暴涨？"}
+        Q1 -->|是| A1["修正批量写入或启用异步插入"]
+        Q1 -->|否| Q2{"扫描的 granule 过多？"}
+        Q2 -->|是| A2["调整 ORDER BY 或增加投影"]
+        Q2 -->|否| Q3{"mutation 或合并卡住？"}
+        Q3 -->|是| A3["改为追加式建模并调整合并"]
+        Q3 -->|否| A4["检查副本延迟与 Keeper 健康"]
+      ```
+
       ## 反模式目录
 
       | 反模式 | 危害 | 替代做法 |
@@ -1141,6 +1450,287 @@ lessons:
         explanationZh: 集群测试、真实负载测试和演练过的运维是应有实践。无文档的手工生产变更是反面。
 
 certifications:
+  - code: CLICKHOUSE-FOUNDATION
+    version: "1.0"
+    titleZh: ClickHouse 分析基础认证
+    descriptionZh: >-
+      验证 ClickHouse 的核心心智模型：列式存储、不可变 part、后台合并、granule 与稀疏索引、
+      分区裁剪、类型与编解码器选择，以及日常的 SELECT、PREWHERE 与聚合。每场考试从 15 题题库中抽取 10 题。
+    questions:
+      - sortOrder: 1
+        promptZh: 哪些说法描述了 ClickHouse 所优化的场景？
+        optionsZh:
+          - 大规模追加写入数据集上的聚合
+          - 事务型单行更新
+          - 列式存储与向量化读取
+          - 带外键的多表 OLTP 事务
+        explanationZh: ClickHouse 是面向追加型数据与聚合查询的列式分析数据库。OLTP 事务和单行更新应使用行存。
+      - sortOrder: 2
+        promptZh: 哪些需求说明 ClickHouse 不是合适的选择？
+        optionsZh:
+          - 频繁更新单条记录的单行更新
+          - 高吞吐的追加型事件摄入
+          - 每次写入都强制唯一约束与外键
+          - 按单个标识符做随机点查
+        explanationZh: 行级更新、逐次写入的约束校验与随机点查都是行存要解决的问题；高吞吐追加写入恰恰适合 ClickHouse。
+      - sortOrder: 3
+        promptZh: 把每一列分开存储会带来什么结果？
+        optionsZh:
+          - 查询只读取它引用的列
+          - 无论查询什么都会读取所有列
+          - 每列取值相近，因此压缩效果好
+          - 行级锁让更新变得廉价
+        explanationZh: 列式布局减少了读取字节数并提升压缩率，但不提供行级更新；part 是不可变的。
+      - sortOrder: 4
+        promptZh: 关于 part 的哪些说法正确？
+        optionsZh:
+          - 每次插入都会创建一个新的不可变 part 目录
+          - part 内的行按 ORDER BY 表达式排序
+          - 行发生变化时会就地修改 part
+          - 每个 part 为每列保存一个文件，另有 mark 与索引文件
+        explanationZh: part 不可变、已排序且按列存储。不存在就地修改行。
+      - sortOrder: 5
+        promptZh: 后台合并会做什么？
+        optionsZh:
+          - 把多个小 part 合成更大的已排序 part
+          - 让行保持按排序键有序
+          - 自动删除旧分区
+          - 重写 part，而不是就地更新行
+        explanationZh: 合并会组合并重新排序 parts。删除旧数据属于分区或 TTL 操作，不是合并的职责。
+      - sortOrder: 6
+        promptZh: 什么是 granule？
+        optionsZh:
+          - 读取的最小单位，默认 8192 行
+          - 单独的一行
+          - 单独的一个分区
+          - 单列中可被索引指向的压缩数据块
+        explanationZh: granule 是读取路径与稀疏索引处理的最小单位，默认包含 8192 行。
+      - sortOrder: 7
+        promptZh: 关于稀疏主索引的哪些说法正确？
+        optionsZh:
+          - 每个 granule 大约保存一个条目
+          - 每一行保存一个条目
+          - 由 ORDER BY 表达式定义
+          - 可以跳过不可能匹配过滤条件的 granule
+        explanationZh: 索引是稀疏的、跟随 ORDER BY，并让读取器跳过 granule；它不为每行保存标记。
+      - sortOrder: 8
+        promptZh: PARTITION BY 给你带来什么？
+        optionsZh:
+          - 通过删除分区廉价地移除旧数据
+          - 当过滤条件命中分区键时，查询需要打开的 part 更少
+          - 保证分区键唯一
+          - 替代 ORDER BY
+        explanationZh: 分区带来廉价的留存管理与分区裁剪，但不保证唯一性，也不替代排序键。
+      - sortOrder: 9
+        promptZh: 对时间序列表而言，哪些分区键选择是健康的？
+        optionsZh:
+          - 按事件时间做月或日分区
+          - 按基数极高的标识符分区
+          - 让活跃分区数量保持在可管理的范围内
+          - 为最大化裁剪而每行一个分区
+        explanationZh: 基于时间且数量可控的分区最合适。高基数键和每行一个分区会造成 part 与元数据爆炸。
+      - sortOrder: 10
+        promptZh: 关于 LowCardinality 的哪些说法正确？
+        optionsZh:
+          - 对重复的字符串值做字典编码
+          - 适合只有几十个不同值的列
+          - 它定义表的排序顺序
+          - 基数很高时反而有害
+        explanationZh: LowCardinality 是字典编码，重复值多时有益、高基数时有害；排序顺序来自 ORDER BY。
+      - sortOrder: 11
+        promptZh: 关于金额与标识符的哪些说法正确？
+        optionsZh:
+          - 需要对账的金额用 Decimal，而不是 Float
+          - 用能安全容纳标识符范围的最小整数
+          - 金额用 Float64，因为更快
+          - 为 DateTime 列显式设置时区
+        explanationZh: Decimal 保持精确值，按范围选择整数可省字节，显式时区避免隐性解释错误；Float64 不适合对账金额。
+      - sortOrder: 12
+        promptZh: 关于 Nullable 的哪些说法正确？
+        optionsZh:
+          - 为每列增加独立的空值掩码
+          - 可能阻止一些优化
+          - 它是排序键列的最佳类型
+          - 使用默认值加显式标志往往更好
+        explanationZh: Nullable 带来空值掩码并阻碍优化。排序键中应避免使用；优先使用显式默认值与标志。
+      - sortOrder: 13
+        promptZh: 关于 PREWHERE 的哪些说法正确？
+        optionsZh:
+          - 在读取无关列之前先过滤行
+          - 适合键列上高选择性的条件
+          - 它替代 GROUP BY
+          - ClickHouse 可以自动把合适的 WHERE 条件下推为 PREWHERE
+        explanationZh: PREWHERE 是读取路径上的前置过滤器，与分组无关；优化器也能自行下推条件。
+      - sortOrder: 14
+        promptZh: 看板需要近似去重用户数，且延迟越低越好。该选哪个？
+        optionsZh:
+          - uniq
+          - uniqExact
+          - argMax
+          - groupArray
+        explanationZh: uniq 是近似去重计数；uniqExact 精确但更重，另外两个函数回答的是不同问题。
+      - sortOrder: 15
+        promptZh: EXPLAIN indexes = 1 显示按日期过滤的查询扫描了所有 part。应先检查什么？
+        optionsZh:
+          - 过滤条件是否与 PARTITION BY 对齐
+          - 过滤列是否是 ORDER BY 的首列
+          - 服务端是否需要更多 CPU
+          - 是否应该加 FINAL
+        explanationZh: 没有裁剪说明谓词与分区或排序模型不匹配；加机器和 FINAL 都解决不了。
+
+  - code: CLICKHOUSE-INTERMEDIATE
+    version: "1.0"
+    titleZh: ClickHouse 分析进阶认证
+    descriptionZh: >-
+      验证日常生产工作：完整 DDL（含 TTL、投影与跳数索引）、批量与去重的幂等摄入、
+      用 EXPLAIN 与 PREWHERE 做查询调优、物化视图与预聚合，以及监控与备份的基本运维。
+      每场考试从 18 题题库中抽取 12 题。
+    questions:
+      - sortOrder: 1
+        promptZh: 关于 TTL 的哪些说法正确？
+        optionsZh:
+          - 可以在时间条件满足后删除行或整个 part
+          - 可以把旧数据迁移到其他卷或表
+          - 它完全替代 PARTITION BY
+          - 它在后台进程运行，而不在每次 INSERT 内执行
+        explanationZh: TTL 表达留存与分层规则并在后台执行，它补充而非替代分区。
+      - sortOrder: 2
+        promptZh: 投影的用途是什么？
+        optionsZh:
+          - 以另一种顺序存储行，服务不同的过滤模式
+          - 为重复的汇总做预聚合
+          - 对某列强制执行唯一性
+          - 替代所有物化视图
+        explanationZh: 投影提供优化器可选的替代布局与预聚合。它不强制唯一性，也不替代所有物化视图。
+      - sortOrder: 3
+        promptZh: 关于跳数索引的哪些说法正确？
+        optionsZh:
+          - 当过滤列不是排序键首列时帮助跳过 granule
+          - 对与排序顺序有一定相关性的列有用
+          - 它替代了对良好 ORDER BY 的需求
+          - 会增加写入与存储成本
+        explanationZh: 跳数索引为次要谓词裁剪 granule，并带来额外成本；它只能补充、无法修复糟糕的排序键。
+      - sortOrder: 4
+        promptZh: 在时间序列表上按月分区时，哪些操作很廉价？
+        optionsZh:
+          - 用 DROP PARTITION 删除整月数据
+          - 用 DETACH 分离分区做归档
+          - 就地更新一行
+          - 查询按分区键过滤时裁剪 parts
+        explanationZh: 分区级操作与裁剪正是分区的意义；不存在就地更新行。
+      - sortOrder: 5
+        promptZh: 哪些摄入实践能让合并保持健康？
+        optionsZh:
+          - 把行按数万条一批写入
+          - 应用每行执行一次插入
+          - 客户端无法批量时使用异步插入
+          - 用去重令牌安全重试
+        explanationZh: 批量写入、异步插入与幂等重试能保护合并调度器；每行一次插入会造成 part 爆炸。
+      - sortOrder: 6
+        promptZh: 关于异步插入的哪些说法正确？
+        optionsZh:
+          - 服务端缓冲小插入并合并为更大的块刷出
+          - 用少量延迟换取远更少的 parts
+          - 它让客户端完全不需要批量
+          - 它适合大量小的并发写入者
+        explanationZh: 异步插入让服务端合并小写入，降低 part 压力并适合大量小写入者；它不是忽略写入量的理由。
+      - sortOrder: 7
+        promptZh: 如何让重试的插入保持幂等？
+        optionsZh:
+          - 使用 insert_deduplicate 与稳定的插入令牌
+          - 依赖客户端永不重试
+          - 在 Kafka 引擎路径上使用精确一次语义
+          - 在重试窗口内禁用合并
+        explanationZh: 插入路径上的去重令牌或 Kafka 管道的精确一次处理能让重试安全；禁用合并不是幂等机制。
+      - sortOrder: 8
+        promptZh: 关于 Kafka 引擎的哪些说法正确？
+        optionsZh:
+          - 它读取 topic，并可喂给物化视图
+          - 它是队列接口，不是长期存储引擎
+          - 它把完整 topic 历史永久保存在 ClickHouse
+          - 消费偏移与错误需要监控
+        explanationZh: Kafka 引擎是摄入接口，用于喂表或视图；留存与偏移是需要监控的运维问题。
+      - sortOrder: 9
+        promptZh: 关于历史数据回填的哪些说法正确？
+        optionsZh:
+          - 按大批次写入正确的分区
+          - 优先使用幂等写入，让失败的回填可以重跑
+          - 每次只插入一行以降低内存
+          - 回填期间关注 part 数量与合并延迟
+        explanationZh: 回填就是普通的大批量写入：要分批、可重放，并关注合并调度器。
+      - sortOrder: 10
+        promptZh: 一个带时间范围的看板查询很慢。哪些动作能减少读取？
+        optionsZh:
+          - 按 ORDER BY 首列过滤
+          - 对廉价且高选择性的条件使用 PREWHERE
+          - 给每个查询都加 FINAL
+          - 只选择看板用到的列
+        explanationZh: 让过滤对齐排序键、尽早过滤、少选列都能减少读取；FINAL 通常增加工作量。
+      - sortOrder: 11
+        promptZh: 什么时候投影是解决性能问题的好答案？
+        optionsZh:
+          - 查询反复按非排序键首列的列过滤
+          - 查询反复聚合相同的维度
+          - 查询返回每一行的所有列
+          - 表从未合并过
+        explanationZh: 投影提供替代顺序或预聚合；它帮不了全选查询，也与合并状态无关。
+      - sortOrder: 12
+        promptZh: 哪些工具能解释查询时间花在哪里？
+        optionsZh:
+          - EXPLAIN indexes = 1 查看裁剪情况
+          - system.query_log 查看历史读取字节与耗时
+          - ProfileEvents 查看单查询计数器
+          - 仅凭 SQL 文本猜测
+        explanationZh: 裁剪计划、query_log 与 ProfileEvents 提供证据；猜测不是诊断方法。
+      - sortOrder: 13
+        promptZh: 关于物化视图的哪些说法正确？
+        optionsZh:
+          - 它们在插入时转换行，而不是查询时
+          - 它们只能看到创建之后插入的行
+          - 它们可以存储 AggregateFunction 状态供后续合并
+          - 它们会自动重写源表上无关的查询
+        explanationZh: 物化视图是插入触发器；除非回填，否则它不会追溯处理已有行，也不会重写无关查询。
+      - sortOrder: 14
+        promptZh: 为什么在物化视图目标表中使用 AggregateFunction 状态？
+        optionsZh:
+          - 它们让局部聚合在多个 part 之间可合并
+          - 它们让查询用 -Merge 函数合并状态
+          - 它们让视图在查询时读取源表
+          - 它们避免存储原始行
+        explanationZh: 状态列保存可合并的局部聚合并避免原始行；查询用 -Merge 函数合并它们，查询时不会读取源表。
+      - sortOrder: 15
+        promptZh: 带 TO 的物化视图与自带目标表的物化视图有什么区别？
+        optionsZh:
+          - TO 写入你控制的已有表
+          - 内置表形式拥有隐藏的目标表
+          - TO 无法复制
+          - 内置形式在查询时读取源表
+        explanationZh: TO 指向显式表，内置形式创建隐藏表；两者都在插入时转换，TO 可与复制表配合。
+      - sortOrder: 16
+        promptZh: 关于 ClickHouse 集群监控的哪些说法正确？
+        optionsZh:
+          - system.parts 显示每个分区的 part 压力
+          - system.replicas 暴露队列深度与延迟
+          - 只有看板就够了，不需要告警
+          - 应对合并与 mutation 进度告警
+        explanationZh: part 数量、副本延迟与合并或 mutation 积压是领先指标；只有看板而没有告警会漏掉夜间故障。
+      - sortOrder: 17
+        promptZh: 关于备份与恢复的哪些说法正确？
+        optionsZh:
+          - BACKUP 把一致快照写到本地或对象存储
+          - 恢复演练证明备份可用
+          - 备份可以替代复制的必要性
+          - 模式与数据应一起恢复并校验
+        explanationZh: 备份防逻辑错误与损坏，复制保可用性；只有经过验证的恢复才能证明备份有效。
+      - sortOrder: 18
+        promptZh: 哪些运维信号应当在夜间呼叫值班？
+        optionsZh:
+          - 副本延迟无界增长
+          - 磁盘使用逼近留存下限
+          - 分析师的一条临时慢查询
+          - 反复出现且客户端不明的插入失败
+        explanationZh: 无界副本延迟、磁盘耗尽与持续插入失败会威胁服务；单条分析师慢查询通常在工作时间处理。
+
   - code: CLICKHOUSE
     version: "2.0"
     titleZh: ClickHouse 分析实践认证（高级）

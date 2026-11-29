@@ -65,6 +65,9 @@ public class Lesson {
     @Column(name = "estimated_minutes", nullable = false)
     private int estimatedMinutes;
 
+    @Column(nullable = false)
+    private String level = "INTERMEDIATE";
+
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
@@ -134,6 +137,14 @@ public class Lesson {
 
     public int getSortOrder() {
         return sortOrder;
+    }
+
+    public String getLevel() {
+        return level;
+    }
+
+    public void setLevel(String level) {
+        this.level = level;
     }
 
     public String getTitleZh() {

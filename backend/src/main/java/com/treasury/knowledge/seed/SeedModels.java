@@ -31,8 +31,9 @@ public final class SeedModels {
         }
     }
 
-    public record LessonSeed(String title, String subtitle, Integer estimatedMinutes, String contentMd,
-                             List<String> keyTakeaways, VideoSeed video, List<QuestionSeed> practice) {
+    public record LessonSeed(String title, String subtitle, Integer estimatedMinutes, String level,
+                             String contentMd, List<String> keyTakeaways, VideoSeed video,
+                             List<QuestionSeed> practice) {
         public LessonSeed {
             keyTakeaways = keyTakeaways == null ? List.of() : keyTakeaways;
             practice = practice == null ? List.of() : practice;
@@ -47,7 +48,7 @@ public final class SeedModels {
     }
 
     public record CertificationSeed(String code, String version, String title, String description, String moduleCode,
-                                    Integer passScore, Integer durationMinutes, Integer validMonths,
+                                    String level, Integer passScore, Integer durationMinutes, Integer validMonths,
                                     String lifecycleStatus, String effectiveFrom, String retiredAt,
                                     Integer sortOrder, Integer questionCount, List<QuestionSeed> questions) {
         public CertificationSeed {

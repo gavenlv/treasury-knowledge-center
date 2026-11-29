@@ -116,6 +116,7 @@ public class CatalogService {
             }
             lessonCards.add(new CatalogDtos.LessonCard(
                     lesson.getId(), lesson.getTitle(), lesson.getSubtitle(), lesson.getEstimatedMinutes(),
+                    lesson.getLevel(),
                     lessonProgress == null ? "NOT_STARTED" : lessonProgress.getStatus().name(),
                     lesson.getVideoUrl() != null && !lesson.getVideoUrl().isBlank(),
                     lesson.getVideoSpeaker(),

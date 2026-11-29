@@ -74,6 +74,7 @@ public final class CatalogDtos {
             String title,
             String subtitle,
             int estimatedMinutes,
+            String level,
             String status,
             boolean hasVideo,
             String videoSpeaker,

@@ -122,6 +122,20 @@ export function iconFor(name?: string | null): ComponentType<{ className?: strin
   return icons[name ?? ''] ?? Layers
 }
 
+export function levelLabel(level?: string | null): string | null {
+  if (!level) return null
+  switch (level.toUpperCase()) {
+    case 'FOUNDATION':
+      return 'Foundation'
+    case 'INTERMEDIATE':
+      return 'Intermediate'
+    case 'ADVANCED':
+      return 'Advanced'
+    default:
+      return level
+  }
+}
+
 export function statusLabel(status: string): string {
   switch (status) {
     case 'ACTIVE':

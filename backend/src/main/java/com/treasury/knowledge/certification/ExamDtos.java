@@ -28,6 +28,7 @@ public final class ExamDtos {
             int durationMinutes,
             int validMonths,
             String status,
+            String level,
             UserCertState userState,
             String titleZh,
             String descriptionZh,

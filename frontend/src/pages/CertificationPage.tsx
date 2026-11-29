@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
-import { accentOf, certificationState, formatDate, formatDateTime, statusLabel } from '../lib/ui'
+import { accentOf, certificationState, formatDate, formatDateTime, levelLabel, statusLabel } from '../lib/ui'
 import { InlineError, StateChip } from '../components/Ui'
 import { useI18n } from '../i18n'
 
@@ -120,6 +120,7 @@ export function CertificationPage() {
                 {pick(cert.trackName, cert.trackNameZh) || t('Certification')}
               </span>
               <span className="chip">v{cert.version}</span>
+              {levelLabel(cert.level) && <span className="chip">{t(levelLabel(cert.level)!)}</span>}
               <StateChip tone={state.tone}>{t(state.label)}</StateChip>
             </div>
             <h1 className="mt-4 max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-[2.3rem]">

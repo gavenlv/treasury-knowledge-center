@@ -198,23 +198,6 @@
     background: rgba(244, 242, 236, 0.6);
   }
 
-  .sidebar-link {
-    @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.85rem] font-medium text-white/60 transition-colors;
-  }
-
-  .sidebar-link:hover {
-    @apply bg-white/[0.06] text-white;
-  }
-
-  .sidebar-link.active {
-    @apply bg-white text-ink;
-    box-shadow: 0 10px 20px -16px rgba(0, 0, 0, 0.8);
-  }
-
-  .sidebar-link.active svg {
-    color: var(--color-brand);
-  }
-
   .hero-panel {
     position: relative;
     overflow: hidden;
@@ -415,9 +398,182 @@
   padding: 0.6rem 0.7rem;
 }
 
+.lesson-prose tbody tr:nth-child(even) {
+  background: rgba(236, 234, 223, 0.32);
+}
+
+.lesson-prose tbody tr:hover {
+  background: rgba(42, 75, 255, 0.045);
+}
+
 .lesson-prose hr {
   margin: 2rem 0;
   border-color: var(--color-line);
+}
+
+.lesson-prose pre {
+  margin: 1.35rem 0;
+  overflow-x: auto;
+  border-radius: 14px;
+  background: #0f172a;
+  padding: 0.95rem 1.1rem;
+  color: #e2e8f0;
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.lesson-prose pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.code-block {
+  margin: 1.5rem 0;
+  overflow: hidden;
+  border: 1px solid #1e293b;
+  border-radius: 14px;
+  background: #0f172a;
+  box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.8);
+}
+
+.code-block-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.42rem 0.9rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.code-block-lang {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #93a4bd;
+}
+
+.code-block-copy {
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  padding: 0.16rem 0.62rem;
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.code-block-copy:hover {
+  border-color: rgba(148, 163, 184, 0.55);
+  background: rgba(148, 163, 184, 0.18);
+  color: #ffffff;
+}
+
+.lesson-prose .code-block pre {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.95rem 1.05rem;
+  box-shadow: none;
+}
+
+.lesson-prose .code-block pre code {
+  font-size: 0.845rem;
+}
+
+.lesson-prose .hljs-comment,
+.lesson-prose .hljs-quote {
+  color: #7c8aa3;
+  font-style: italic;
+}
+
+.lesson-prose .hljs-keyword,
+.lesson-prose .hljs-selector-tag,
+.lesson-prose .hljs-literal,
+.lesson-prose .hljs-section,
+.lesson-prose .hljs-doctag {
+  color: #c792ea;
+}
+
+.lesson-prose .hljs-string,
+.lesson-prose .hljs-attr,
+.lesson-prose .hljs-template-tag,
+.lesson-prose .hljs-addition,
+.lesson-prose .hljs-regexp {
+  color: #a8e6a3;
+}
+
+.lesson-prose .hljs-number,
+.lesson-prose .hljs-symbol,
+.lesson-prose .hljs-bullet,
+.lesson-prose .hljs-selector-attr {
+  color: #f2c97d;
+}
+
+.lesson-prose .hljs-title,
+.lesson-prose .hljs-name,
+.lesson-prose .hljs-built_in,
+.lesson-prose .hljs-function .hljs-title {
+  color: #82b6ff;
+}
+
+.lesson-prose .hljs-type,
+.lesson-prose .hljs-class .hljs-title,
+.lesson-prose .hljs-attribute,
+.lesson-prose .hljs-selector-id,
+.lesson-prose .hljs-selector-class {
+  color: #6fd3d0;
+}
+
+.lesson-prose .hljs-meta,
+.lesson-prose .hljs-variable,
+.lesson-prose .hljs-template-variable {
+  color: #f0a3b1;
+}
+
+.lesson-prose .hljs-deletion {
+  color: #f28b82;
+}
+
+.lesson-prose .hljs-emphasis {
+  font-style: italic;
+}
+
+.lesson-prose .hljs-strong {
+  font-weight: 700;
+}
+
+.mermaid-block {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: #fbfaf6;
+  padding: 1.1rem 0.9rem;
+}
+
+.mermaid-block svg {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.mermaid-placeholder {
+  height: 7.5rem;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #f2f0e8, #faf8f2, #f2f0e8);
+}
+
+.mermaid-fallback {
+  background: #f4f1e8;
+  color: #24313f;
 }
 
 @keyframes rise {

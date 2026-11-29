@@ -62,6 +62,9 @@ public class Certification {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
+    @Column(name = "level")
+    private String level;
+
     protected Certification() {
     }
 
@@ -138,6 +141,14 @@ public class Certification {
 
     public int getSortOrder() {
         return sortOrder;
+    }
+
+    public String getLevel() {
+        return level;
+    }
+
+    public void setLevel(String level) {
+        this.level = level;
     }
 
     public String getTitleZh() {

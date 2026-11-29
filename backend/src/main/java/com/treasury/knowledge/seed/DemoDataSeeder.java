@@ -217,6 +217,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         lesson.setVideoSummary(video == null ? null : video.summary());
         lesson.setKeyTakeaways(seed.keyTakeaways());
         lesson.setEstimatedMinutes(value(seed.estimatedMinutes(), 15));
+        lesson.setLevel(seed.level() == null || seed.level().isBlank() ? "INTERMEDIATE" : seed.level());
         lesson.setSortOrder(sortOrder);
         lessons.save(lesson);
 
@@ -274,6 +275,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         certification.setQuestionCount(questionCount);
         certification.setDurationMinutes(value(seed.durationMinutes(), 20));
         certification.setValidMonths(value(seed.validMonths(), 12));
+        certification.setLevel(seed.level());
         certification.setLifecycleStatus(status);
         certification.setEffectiveFrom(effectiveFrom);
         certification.setRetiredAt(retiredAt);

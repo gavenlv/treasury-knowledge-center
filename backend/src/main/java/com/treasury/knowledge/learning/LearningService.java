@@ -110,6 +110,7 @@ public class LearningService {
                 lesson.getId(), module.getId(), module.getTitle(), module.getCode(), track.getCode(), track.getName(),
                 track.getAccent(), lesson.getTitle(), lesson.getSubtitle(), lesson.getContentMd(), video,
                 lesson.getKeyTakeaways(), lesson.getEstimatedMinutes(),
+                lesson.getLevel(),
                 progress == null ? "NOT_STARTED" : progress.getStatus().name(),
                 progress == null ? 0 : progress.getPracticeScore(),
                 progress == null ? 0 : progress.getPracticeTotal(),

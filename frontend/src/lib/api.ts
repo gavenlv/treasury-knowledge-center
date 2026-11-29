@@ -11,6 +11,7 @@ import type {
   Overview,
   PracticeCheckResponse,
   ProgressCheckResponse,
+  SearchResponse,
   StartAttemptResponse,
   TrackCard,
   TrackDetail,
@@ -118,6 +119,7 @@ export const api = {
   },
   overview: () => request<Overview>('/me/overview'),
   badges: () => request<BadgeDto[]>('/me/badges'),
+  search: (query: string) => request<SearchResponse>(`/search?q=${encodeURIComponent(query)}`),
   certifications: {
     list: () => request<CertificationCard[]>('/certifications'),
     get: (id: string) => request<CertificationDetail>(`/certifications/${id}`),

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, Clock, Lock, RotateCcw, ShieldCheck, Target } from 'lucide-react'
 import { api } from '../lib/api'
-import { accentOf, certificationState, cn, formatDate } from '../lib/ui'
+import { accentOf, certificationState, cn, formatDate, levelLabel } from '../lib/ui'
 import { EmptyState, StateChip } from '../components/Ui'
 import { useI18n } from '../i18n'
 
@@ -131,6 +131,7 @@ export function CertificationsPage() {
                       {pick(cert.trackName, cert.trackNameZh) || t('Certification')}
                     </span>
                     <span className="chip">v{cert.version}</span>
+                    {levelLabel(cert.level) && <span className="chip">{t(levelLabel(cert.level)!)}</span>}
                   </div>
                   <StateChip tone={state.tone}>{t(state.label)}</StateChip>
                 </div>

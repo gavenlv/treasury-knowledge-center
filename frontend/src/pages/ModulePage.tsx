@@ -12,7 +12,7 @@ import {
   Target,
 } from 'lucide-react'
 import { api } from '../lib/api'
-import { accentOf, cn, initials, initialsColor } from '../lib/ui'
+import { accentOf, cn, initials, initialsColor, levelLabel } from '../lib/ui'
 import { ProgressRing } from '../components/ProgressRing'
 import { EmptyState } from '../components/Ui'
 
@@ -186,6 +186,7 @@ export function ModulePage() {
                           {lesson.title}
                         </h3>
                         {lesson.status === 'IN_PROGRESS' && <span className="chip chip-brand">In progress</span>}
+                        {levelLabel(lesson.level) && <span className="chip">{levelLabel(lesson.level)}</span>}
                       </div>
                       {lesson.subtitle && <p className="mt-0.5 text-[0.75rem] text-muted">{lesson.subtitle}</p>}
                       <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[0.68rem] text-muted">
