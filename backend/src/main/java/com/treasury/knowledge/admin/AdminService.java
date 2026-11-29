@@ -112,7 +112,10 @@ public class AdminService {
                 .collect(Collectors.groupingBy(Badge::getCertificationId, Collectors.summingInt(badge -> 1)));
         Map<UUID, List<ExamAttempt>> attemptsByCert = submitted.stream()
                 .collect(Collectors.groupingBy(ExamAttempt::getCertificationId));
-        List<AdminDtos.CertificationRow> certRows = certifications.findAllByOrderBySortOrderAsc().stream()
+        List<Certification> activeCertifications = certifications.findAllByOrderBySortOrderAsc();
+        Map<UUID, String> certificationTitles = activeCertifications.stream()
+                .collect(Collectors.toMap(Certification::getId, Certification::getTitle));
+        List<AdminDtos.CertificationRow> certRows = activeCertifications.stream()
                 .map(certification -> {
                     List<ExamAttempt> certAttempts = attemptsByCert.getOrDefault(certification.getId(), List.of());
                     int passCount = (int) certAttempts.stream()
@@ -141,8 +144,10 @@ public class AdminService {
                 .limit(12)
                 .map(attempt -> {
                     User user = usersById.get(attempt.getUserId());
+                    String certificationTitle = certificationTitles.getOrDefault(attempt.getCertificationId(),
+                            attempt.getCertificationCode());
                     return new AdminDtos.AttemptRow(attempt.getId(), user.getDisplayName(), user.getDepartment(),
-                            user.getTeam(), attempt.getCertificationCode(), attempt.getCertificationVersion(),
+                            user.getTeam(), certificationTitle, attempt.getCertificationVersion(),
                             attempt.getScore() == null ? 0 : attempt.getScore(),
                             Boolean.TRUE.equals(attempt.getPassed()), attempt.getSubmittedAt());
                 })

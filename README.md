@@ -138,15 +138,15 @@ Flyway 会在启动时创建 schema。
 ## 自动化测试
 
 ```bash
-# 后端：31 个单元 + 验收测试（H2 + Flyway，MockMvc 全链路）
+# 后端：42 个单元 + 验收测试（H2 + Flyway，MockMvc 全链路）
 cd backend && mvn test
 
-# 前端：Vitest + Testing Library（i18n、工具函数、考试学习面板组件）
+# 前端：Vitest + Testing Library（i18n、工具函数、全局搜索、考试学习面板组件）
 cd frontend && npm test
 ```
 
 后端验收覆盖：登录与权限、双语课时、练习判分、课时完成门槛、考试抽题（IRRBB 15 抽 10；ClickHouse 基础 15 抽 10、进阶 18 抽 12、高级 60 抽 20）、
-选项顺序稳定、交卷判分、徽章签发、越权访问与管理员统计。
+选项顺序稳定、交卷判分、徽章签发、越权访问、全局搜索（中英文关键词、短查询与无匹配）、管理员统计（部门筛选、最近考试、临期徽章）。
 
 ## 题库与双语内容维护
 

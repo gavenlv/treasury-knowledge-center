@@ -80,7 +80,9 @@ Feature: 课时的中文覆盖
 
 ### 3.2 场景写在哪里
 
-- **跨端 / 复杂业务流程**：`docs/features/<feature>.feature`（Gherkin，作为活文档；按需创建目录）。
+- **跨端 / 复杂业务流程**：`docs/features/<feature>.feature`（Gherkin，作为活文档）。
+  现有业务流程已按业务语言回填在 `docs/features/`，作为回归基准；行为变更时**先改场景**，再改测试与实现。
+- **场景来源**：必须来自业务需求、产品描述或与用户确认的流程，**禁止通过阅读实现代码反推场景**；代码只用于判断某个场景当前是否已被自动化覆盖。
 - **后端**：`backend/src/test/java/.../acceptance/*AcceptanceTest`，一个类对应一个业务流程；
   测试方法名用 `verb + subject + condition` 描述行为，并用 `@DisplayName("Scenario: ...")` 标注场景。
 - **前端**：`src/**/*.test.tsx`，用 `describe('Feature: ...')` + `it('Given ..., when ..., then ...')`。
