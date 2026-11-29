@@ -16,7 +16,7 @@ import { EmptyState, SectionHeading, Stat } from '../components/Ui'
 import { useI18n } from '../i18n'
 
 export function AdminPage() {
-  const { t } = useI18n()
+  const { t, pick } = useI18n()
   const [department, setDepartment] = useState('')
   const stats = useQuery({
     queryKey: ['admin-stats', department],
@@ -161,24 +161,24 @@ export function AdminPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section>
-          <SectionHeading eyebrow="Catalogue" title="Certification performance" />
+          <SectionHeading eyebrow={t('Catalogue')} title={t('Certification performance')} />
           <div className="card overflow-hidden">
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Certification</th>
-                    <th>Version</th>
-                    <th className="text-right">Issued</th>
-                    <th className="text-right">Attempts</th>
-                    <th className="text-right">Pass rate</th>
+                    <th>{t('Certification')}</th>
+                    <th>{t('Version')}</th>
+                    <th className="text-right">{t('Issued')}</th>
+                    <th className="text-right">{t('Attempts')}</th>
+                    <th className="text-right">{t('Pass rate')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.certifications.map((row) => (
                     <tr key={row.id}>
                       <td>
-                        <div className="font-semibold">{row.title}</div>
+                        <div className="font-semibold">{pick(row.title, row.titleZh)}</div>
                         <div className="text-[0.68rem] text-muted">{row.code}</div>
                       </td>
                       <td>
@@ -196,19 +196,22 @@ export function AdminPage() {
         </section>
 
         <section>
-          <SectionHeading eyebrow="Risk" title="Expiring credentials" />
+          <SectionHeading eyebrow={t('Risk')} title={t('Expiring credentials')} />
           {data.expiringSoon.length === 0 ? (
-            <EmptyState title="Nothing expiring soon" description="No credentials expire within the next 90 days." />
+            <EmptyState
+              title={t('Nothing expiring soon')}
+              description={t('No credentials expire within the next 90 days.')}
+            />
           ) : (
             <div className="card overflow-hidden">
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Learner</th>
-                      <th>Certification</th>
-                      <th className="text-right">Expires</th>
-                      <th className="text-right">Days left</th>
+                      <th>{t('Learner')}</th>
+                      <th>{t('Certification')}</th>
+                      <th className="text-right">{t('Expires')}</th>
+                      <th className="text-right">{t('Days left')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -235,7 +238,7 @@ export function AdminPage() {
                           </div>
                         </td>
                         <td>
-                          <div className="font-medium">{row.certificationTitle}</div>
+                          <div className="font-medium">{pick(row.certificationTitle, row.certificationTitleZh)}</div>
                           <div className="text-[0.66rem] text-muted">v{row.version}</div>
                         </td>
                         <td className="text-right text-[0.75rem] text-muted">{formatDate(row.expiresAt)}</td>
@@ -246,7 +249,7 @@ export function AdminPage() {
                               row.daysLeft <= 30 ? 'chip-rose' : row.daysLeft <= 60 ? 'chip-gold' : '',
                             )}
                           >
-                            {row.daysLeft}d
+                            {t('{count}d', { count: row.daysLeft })}
                           </span>
                         </td>
                       </tr>
@@ -261,27 +264,27 @@ export function AdminPage() {
 
       <section>
         <SectionHeading
-          eyebrow="Recent activity"
-          title="Latest exam attempts"
+          eyebrow={t('Recent activity')}
+          title={t('Latest exam attempts')}
           action={
             <span className="inline-flex items-center gap-1.5 text-[0.7rem] text-muted">
-              <ClipboardCheck className="size-3.5" /> {data.recentAttempts.length} shown
+              <ClipboardCheck className="size-3.5" /> {t('{count} shown', { count: data.recentAttempts.length })}
             </span>
           }
         />
         {data.recentAttempts.length === 0 ? (
-          <EmptyState title="No attempts yet" description="Submitted exams will appear here." />
+          <EmptyState title={t('No attempts yet')} description={t('Submitted exams will appear here.')} />
         ) : (
           <div className="card overflow-hidden">
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Learner</th>
-                    <th>Certification</th>
-                    <th className="text-right">Score</th>
-                    <th>Outcome</th>
-                    <th className="text-right">Submitted</th>
+                    <th>{t('Learner')}</th>
+                    <th>{t('Certification')}</th>
+                    <th className="text-right">{t('Score')}</th>
+                    <th>{t('Outcome')}</th>
+                    <th className="text-right">{t('Submitted')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -294,13 +297,13 @@ export function AdminPage() {
                         </div>
                       </td>
                       <td>
-                        <div className="font-medium">{row.certificationTitle}</div>
+                        <div className="font-medium">{pick(row.certificationTitle, row.certificationTitleZh)}</div>
                         <div className="text-[0.66rem] text-muted">v{row.version}</div>
                       </td>
                       <td className="text-right font-semibold tabular-nums">{row.score}%</td>
                       <td>
                         <span className={cn('chip', row.passed ? 'chip-mint' : 'chip-rose')}>
-                          {row.passed ? 'Passed' : 'Not passed'}
+                          {row.passed ? t('Passed') : t('Not passed')}
                         </span>
                       </td>
                       <td className="text-right text-[0.72rem] text-muted">{formatDateTime(row.submittedAt)}</td>

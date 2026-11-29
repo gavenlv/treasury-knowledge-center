@@ -115,6 +115,9 @@ public class AdminService {
         List<Certification> activeCertifications = certifications.findAllByOrderBySortOrderAsc();
         Map<UUID, String> certificationTitles = activeCertifications.stream()
                 .collect(Collectors.toMap(Certification::getId, Certification::getTitle));
+        Map<UUID, String> certificationTitlesZh = activeCertifications.stream()
+                .filter(certification -> certification.getTitleZh() != null)
+                .collect(Collectors.toMap(Certification::getId, Certification::getTitleZh));
         List<AdminDtos.CertificationRow> certRows = activeCertifications.stream()
                 .map(certification -> {
                     List<ExamAttempt> certAttempts = attemptsByCert.getOrDefault(certification.getId(), List.of());
@@ -124,7 +127,8 @@ public class AdminService {
                             certification.getTitle(), certification.getVersion(),
                             badgeCountByCert.getOrDefault(certification.getId(), 0), certAttempts.size(),
                             passRate(passCount, certAttempts.size()),
-                            certification.getLifecycleStatus() == ContentStatus.ACTIVE);
+                            certification.getLifecycleStatus() == ContentStatus.ACTIVE,
+                            certification.getTitleZh());
                 })
                 .toList();
 
@@ -136,7 +140,8 @@ public class AdminService {
                     User user = usersById.get(badge.getUserId());
                     return new AdminDtos.ExpiringRow(user.getDisplayName(), user.getDepartment(), user.getTeam(),
                             badge.getCertificationTitle(), badge.getCertificationVersion(), badge.getExpiresAt(),
-                            BadgeStatusService.daysLeft(badge.getExpiresAt(), now));
+                            BadgeStatusService.daysLeft(badge.getExpiresAt(), now),
+                            certificationTitlesZh.get(badge.getCertificationId()));
                 })
                 .toList();
 
@@ -149,7 +154,8 @@ public class AdminService {
                     return new AdminDtos.AttemptRow(attempt.getId(), user.getDisplayName(), user.getDepartment(),
                             user.getTeam(), certificationTitle, attempt.getCertificationVersion(),
                             attempt.getScore() == null ? 0 : attempt.getScore(),
-                            Boolean.TRUE.equals(attempt.getPassed()), attempt.getSubmittedAt());
+                            Boolean.TRUE.equals(attempt.getPassed()), attempt.getSubmittedAt(),
+                            certificationTitlesZh.get(attempt.getCertificationId()));
                 })
                 .toList();
 

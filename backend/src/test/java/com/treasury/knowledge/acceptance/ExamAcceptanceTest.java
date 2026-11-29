@@ -1,13 +1,21 @@
 package com.treasury.knowledge.acceptance;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.treasury.knowledge.catalog.Certification;
+import com.treasury.knowledge.catalog.ContentStatus;
+import com.treasury.knowledge.certification.Badge;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,6 +68,26 @@ class ExamAcceptanceTest extends AcceptanceTestSupport {
         mvc.perform(authorized(get("/api/me/badges"), token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+    }
+
+    @Test
+    @DisplayName("Scenario: 旧版本徽章在中文界面沿用当前版本的中文名称")
+    void returnsChineseTitleForBadgesPinnedToAnOlderVersion() throws Exception {
+        Certification older = certifications.save(new Certification(UUID.randomUUID(), "TEST-IRRBB", "0.9",
+                "IRRBB Test Certification", "Description", fixture.module().getId(), 80, 10, 25, 12,
+                ContentStatus.ACTIVE, LocalDate.now().minusYears(2), LocalDate.now().minusYears(1), 0));
+        Instant now = Instant.now();
+        badges.save(new Badge(UUID.randomUUID(), fixture.learner().getId(), older.getId(), older.getCode(),
+                older.getTitle(), older.getVersion(), fixture.module().getTitle(), fixture.track().getCode(), 100,
+                now, now.plus(365, ChronoUnit.DAYS)));
+
+        String body = mvc.perform(authorized(get("/api/me/badges"), tokenFor(fixture.learner().getEmail())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode badge = objectMapper.readTree(body).get(0);
+        assertThat(badge.path("certificationTitle").asText()).isEqualTo("IRRBB Test Certification");
+        assertThat(badge.path("certificationTitleZh").asText()).isEqualTo("IRRBB 测试认证");
     }
 
     @Test

@@ -14,8 +14,10 @@ import {
 import { api } from '../lib/api'
 import { cn, formatDateTime } from '../lib/ui'
 import { BadgeCard } from '../components/BadgeCard'
+import { useI18n } from '../i18n'
 
 export function ResultPage() {
+  const { t, pick } = useI18n()
   const { attemptId = '' } = useParams()
   const result = useQuery({
     queryKey: ['attempt-result', attemptId],
@@ -40,12 +42,12 @@ export function ResultPage() {
       <div className="mx-auto max-w-md px-4 py-20">
         <div className="card p-8 text-center">
           <AlertTriangle className="mx-auto size-6 text-gold" />
-          <h1 className="mt-3 text-lg font-semibold">Result unavailable</h1>
+          <h1 className="mt-3 text-lg font-semibold">{t('Result unavailable')}</h1>
           <p className="mt-1 text-sm text-muted">
-            {result.error instanceof Error ? result.error.message : 'This attempt could not be found.'}
+            {result.error instanceof Error ? result.error.message : t('This attempt could not be found.')}
           </p>
           <Link to="/certifications" className="btn btn-primary mt-5">
-            Back to certifications
+            {t('Back to certifications')}
           </Link>
         </div>
       </div>
@@ -61,16 +63,16 @@ export function ResultPage() {
       <header className="border-b border-line bg-paper/90 backdrop-blur-lg">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="grid size-9 place-items-center rounded-xl bg-ink text-[0.65rem] font-extrabold text-white">
+            <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#00b598] text-[0.65rem] font-extrabold text-white">
               TK
             </div>
             <div>
-              <div className="text-[0.82rem] font-semibold leading-tight">Treasury</div>
-              <div className="text-[0.58rem] uppercase tracking-[0.2em] text-muted">Knowledge Center</div>
+              <div className="text-[0.82rem] font-semibold leading-tight">{t('Treasury')}</div>
+              <div className="text-[0.58rem] uppercase tracking-[0.2em] text-muted">{t('Knowledge Center')}</div>
             </div>
           </Link>
           <Link to="/certifications" className="btn btn-ghost btn-sm">
-            Certifications
+            {t('Certifications')}
           </Link>
         </div>
       </header>
@@ -79,7 +81,7 @@ export function ResultPage() {
         <section
           className={cn(
             'animate-rise relative overflow-hidden rounded-[1.6rem] border p-6 sm:p-8',
-            passed ? 'border-mint/30 bg-ink text-white' : 'border-line bg-surface',
+            passed ? 'border-mint/30 feature-panel' : 'border-line bg-surface',
           )}
         >
           {passed && (
@@ -93,17 +95,20 @@ export function ResultPage() {
               <div
                 className={cn(
                   'inline-flex items-center gap-2 rounded-full px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em]',
-                  passed ? 'bg-white/15 text-white/85' : 'bg-rose-soft text-rose',
+                  passed ? 'panel-chip panel-ink' : 'bg-rose-soft text-rose',
                 )}
               >
                 {passed ? <BadgeCheck className="size-3.5" /> : <XCircle className="size-3.5" />}
-                {passed ? 'Certification passed' : 'Not passed yet'}
+                {passed ? t('Certification passed') : t('Not passed yet')}
               </div>
               <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-tight sm:text-[2rem]">
-                {data.certificationTitle}
+                {pick(data.certificationTitle, data.certificationTitleZh)}
               </h1>
-              <p className={cn('mt-2 text-[0.8rem]', passed ? 'text-white/60' : 'text-muted')}>
-                Version {data.certificationVersion} · submitted {formatDateTime(data.submittedAt)}
+              <p className={cn('mt-2 text-[0.8rem]', passed ? 'panel-muted' : 'text-muted')}>
+                {t('Version {version} · submitted {date}', {
+                  version: data.certificationVersion,
+                  date: formatDateTime(data.submittedAt),
+                })}
               </p>
 
               <div className="mt-5 grid max-w-md grid-cols-3 gap-3">
@@ -116,16 +121,16 @@ export function ResultPage() {
                     key={item.label}
                     className={cn(
                       'rounded-xl px-3 py-2.5',
-                      passed ? 'bg-white/[0.08]' : 'bg-paper',
+                      passed ? 'panel-chip' : 'bg-paper',
                     )}
                   >
                     <div
                       className={cn(
                         'text-[0.6rem] font-semibold uppercase tracking-[0.12em]',
-                        passed ? 'text-white/50' : 'text-muted',
+                        passed ? 'panel-faint' : 'text-muted',
                       )}
                     >
-                      {item.label}
+                      {t(item.label)}
                     </div>
                     <div className="mt-1 text-lg font-semibold">{item.value}</div>
                   </div>
@@ -145,10 +150,10 @@ export function ResultPage() {
                   <div
                     className={cn(
                       'text-[0.6rem] uppercase tracking-[0.16em]',
-                      passed ? 'text-white/50' : 'text-muted',
+                      passed ? 'panel-faint' : 'text-muted',
                     )}
                   >
-                    score
+                    {t('score')}
                   </div>
                 </div>
               </div>
@@ -159,7 +164,7 @@ export function ResultPage() {
         {passed && data.badge ? (
           <section className="space-y-3">
             <div className="flex items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted">
-              <Award className="size-4 text-gold" /> Badge issued
+              <Award className="size-4 text-gold" /> {t('Badge issued')}
             </div>
             <BadgeCard badge={data.badge} />
           </section>
@@ -169,8 +174,10 @@ export function ResultPage() {
               <div className="flex gap-2.5 text-[0.82rem] leading-relaxed text-gold">
                 <RotateCcw className="mt-0.5 size-4 shrink-0" />
                 <p>
-                  You scored {data.score}% against a {data.passScore}% pass mark. Review the explanations below,
-                  revisit the module, and retake when you are ready — there is no penalty for another attempt.
+                  {t('You scored {score}% against a {pass}% pass mark. Review the explanations below, revisit the module, and retake when you are ready — there is no penalty for another attempt.', {
+                    score: data.score,
+                    pass: data.passScore,
+                  })}
                 </p>
               </div>
             </section>
@@ -180,11 +187,14 @@ export function ResultPage() {
         <section>
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <div className="eyebrow">Answer review</div>
-              <h2 className="mt-1 text-lg font-semibold tracking-tight">Question breakdown</h2>
+              <div className="eyebrow">{t('Answer review')}</div>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight">{t('Question breakdown')}</h2>
             </div>
             <span className="text-[0.7rem] text-muted">
-              {data.correctCount} correct · {data.questionCount - data.correctCount} incorrect
+              {t('{correct} correct · {incorrect} incorrect', {
+                correct: data.correctCount,
+                incorrect: data.questionCount - data.correctCount,
+              })}
             </span>
           </div>
 
@@ -211,9 +221,11 @@ export function ResultPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                        Question {index + 1}
+                        {t('Question {index}', { index: index + 1 })}
                       </div>
-                      <h3 className="mt-1 text-[0.92rem] font-semibold leading-relaxed">{item.prompt}</h3>
+                      <h3 className="mt-1 text-[0.92rem] font-semibold leading-relaxed">
+                        {pick(item.prompt, item.promptZh)}
+                      </h3>
 
                       <ul className="mt-3 space-y-1.5">
                         {item.options.map((option) => {
@@ -234,15 +246,15 @@ export function ResultPage() {
                                   'mt-0.5 grid size-5 shrink-0 place-items-center rounded text-[0.6rem] font-bold',
                                   isCorrect && 'bg-mint text-white',
                                   !isCorrect && isSelected && 'bg-rose text-white',
-                                  !isCorrect && !isSelected && 'bg-white text-muted',
+                                  !isCorrect && !isSelected && 'bg-surface text-muted',
                                 )}
                               >
                                 {option.id}
                               </span>
-                              <span className="flex-1">{option.text}</span>
+                              <span className="flex-1">{pick(option.text, option.textZh)}</span>
                               <span className="mt-0.5 shrink-0 text-[0.6rem] font-semibold uppercase tracking-[0.08em]">
-                                {isCorrect && <span className="text-mint">Correct</span>}
-                                {!isCorrect && isSelected && <span className="text-rose">Your pick</span>}
+                                {isCorrect && <span className="text-mint">{t('Correct')}</span>}
+                                {!isCorrect && isSelected && <span className="text-rose">{t('Your pick')}</span>}
                               </span>
                             </li>
                           )
@@ -252,7 +264,7 @@ export function ResultPage() {
                       {item.explanation && (
                         <div className="mt-3 flex gap-2 rounded-xl bg-paper px-3.5 py-3 text-[0.78rem] leading-relaxed text-muted">
                           <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-brand" />
-                          {item.explanation}
+                          {pick(item.explanation, item.explanationZh)}
                         </div>
                       )}
                     </div>
@@ -265,14 +277,14 @@ export function ResultPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
           <Link to="/" className="btn btn-ghost">
-            Back to dashboard
+            {t('Back to dashboard')}
           </Link>
           <div className="flex flex-wrap gap-2">
             <Link to="/badges" className="btn btn-soft">
-              <Award className="size-4" /> My badges
+              <Award className="size-4" /> {t('My badges')}
             </Link>
             <Link to="/certifications" className="btn btn-primary">
-              {passed ? 'Explore more certifications' : 'Try another certification'}
+              {passed ? t('Explore more certifications') : t('Try another certification')}
               <ArrowRight className="size-4" />
             </Link>
           </div>

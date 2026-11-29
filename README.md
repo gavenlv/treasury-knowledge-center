@@ -16,6 +16,8 @@
 - **成绩与复盘**：分数、通过线、逐题对比（你的选择 vs 正确答案）、解析。
 - **徽章与版本治理**：认证 `code + version` 唯一；新版本 ACTIVE 后旧徽章自动 `SUPERSEDED`，超过有效期 `EXPIRED`，可重考续期。
 - **组织洞察**：按部门/小组的认证覆盖、通过率、徽章数、临期名单、最近考试。
+- **三种角色**：学习者（学习与考试）、发布者（后台编辑/发布/管理学习路径、模块、课时、认证与题库，不可查看组织洞察）、管理员（学习者 + 发布者 + 组织洞察的超集）。
+- **发布后台**：`/studio` 可视化编辑课程内容，支持草稿、发布、下架；草稿与下架内容仅发布者可见，学习者只看到已发布链路。
 - **演示数据**：18 个用户、137 道考试题、11 个认证版本（含已退役旧版本），启动时幂等写入。
 
 ## 技术栈
@@ -89,6 +91,7 @@ Flyway 会在启动时创建 schema。
 | 角色 | 邮箱 | 密码 |
 | --- | --- | --- |
 | 管理员 | `admin@treasury.example` | `Admin#2026` |
+| 发布者 | `publisher@treasury.example` | `Publisher#2026` |
 | 学习者 | `jordan.lee@treasury.example` | `Learner#2026` |
 
 其他演示用户见 `DemoDataSeeder`，统一口令 `Learner#2026`。
@@ -103,9 +106,10 @@ Flyway 会在启动时创建 schema。
 
 ## 内容维护
 
-- 课程、视频、题目、认证：`backend/src/main/resources/seed/tracks-*.yaml`、`certifications.yaml`。
-- 结构变更：新增 Flyway 迁移（`backend/src/main/resources/db/migration/V2__*.sql`），不要修改已发布的 `V1`。
-- 种子写入是幂等的：按 code/version 判断是否已存在，重启不会重复插入。
+- 日常发布：登录发布者/管理员账号进入 `/studio`，可视化编辑学习路径、模块、课时、认证与题库，并切换草稿/发布/下架。
+- 初始内容：`backend/src/main/resources/seed/tracks-*.yaml`、`certifications.yaml` 仅作为首次启动的种子。
+- 种子写入是幂等的：已存在的内容不会被启动覆盖，后台修改在重启后保留；中文覆盖层只填空值。
+- 结构变更：新增 Flyway 迁移（`backend/src/main/resources/db/migration/V6__*.sql`），不要修改已发布的 `V1`–`V5`。
 
 ## 主要 API
 
@@ -125,12 +129,16 @@ Flyway 会在启动时创建 schema。
 | POST | `/api/attempts/{id}/submit` | 交卷并判分 |
 | GET | `/api/attempts/{id}/result` | 成绩、逐题复盘、徽章 |
 | GET | `/api/admin/stats?department=` | 管理端统计（仅 ADMIN） |
+| GET | `/api/studio/content` | 发布后台内容树（仅 PUBLISHER/ADMIN） |
+| POST/PATCH | `/api/studio/tracks`、`/modules`、`/lessons`、`/certifications` | 新建/编辑内容 |
+| PATCH | `/api/studio/{resource}/{id}/status` | 发布（ACTIVE）/草稿（DRAFT）/下架（RETIRED） |
+| GET/POST | `/api/studio/lessons/{id}/questions`、`/api/studio/certifications/{id}/questions` | 练习题与题库维护 |
 
 ## 安全与运维
 
 - JWT 使用 HS256；生产必须通过 `APP_JWT_SECRET` 注入独立密钥，令牌默认 8 小时。
 - 口令 BCrypt（cost 12）；登录错误统一提示；全局异常不返回堆栈。
-- `/api/admin/**` 仅 `ROLE_ADMIN`；其余 `/api/**` 需认证；静态资源仅允许 GET。
+- `/api/admin/**` 仅 `ROLE_ADMIN`；`/api/studio/**` 仅 `ROLE_PUBLISHER` / `ROLE_ADMIN`；其余 `/api/**` 需认证；静态资源仅允许 GET。
 - CORS 白名单在 `application.yml` 的 `app.allowed-origins`。
 - 接入公司 SSO：替换 `AuthService` 的凭证校验，保留 JWT 签发与 Resource Server 配置。
 - 建议 CI 执行：`npm audit`、`npm run build`、`mvn test`、依赖漏洞扫描。
@@ -138,15 +146,15 @@ Flyway 会在启动时创建 schema。
 ## 自动化测试
 
 ```bash
-# 后端：42 个单元 + 验收测试（H2 + Flyway，MockMvc 全链路）
+# 后端：58 个单元 + 验收测试（H2 + Flyway，MockMvc 全链路）
 cd backend && mvn test
 
-# 前端：Vitest + Testing Library（i18n、工具函数、全局搜索、考试学习面板组件）
+# 前端：Vitest + Testing Library（i18n、工具函数、全局搜索、发布后台、顶部导航与个人菜单、角色守卫）
 cd frontend && npm test
 ```
 
-后端验收覆盖：登录与权限、双语课时、练习判分、课时完成门槛、考试抽题（IRRBB 15 抽 10；ClickHouse 基础 15 抽 10、进阶 18 抽 12、高级 60 抽 20）、
-选项顺序稳定、交卷判分、徽章签发、越权访问、全局搜索（中英文关键词、短查询与无匹配）、管理员统计（部门筛选、最近考试、临期徽章）。
+后端验收覆盖：登录与权限、三角色隔离（学习者/发布者/管理员）、双语课时、练习判分、课时完成门槛、考试抽题（IRRBB 15 抽 10；ClickHouse 基础 15 抽 10、进阶 18 抽 12、高级 60 抽 20）、
+选项顺序稳定、交卷判分、徽章签发、越权访问、发布后台内容维护与发布校验、草稿/下架可见性、种子幂等不覆盖、全局搜索（中英文关键词、短查询与无匹配）、管理员统计（部门筛选、最近考试、临期徽章）。
 
 ## 题库与双语内容维护
 

@@ -28,7 +28,7 @@ function greeting(): string {
 }
 
 export function DashboardPage() {
-  const { t } = useI18n()
+  const { t, pick } = useI18n()
   const { user } = useAuth()
   const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview })
   const tracks = useQuery({ queryKey: ['tracks'], queryFn: api.tracks.list })
@@ -67,20 +67,20 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-9">
-      <section className="hero-panel animate-rise rounded-[1.8rem] p-6 text-white sm:p-8">
-        <div className="relative z-10 grid gap-8 lg:grid-cols-[1.55fr_auto] lg:items-center">
-          <div>
-            <div className="eyebrow text-white/45">{t('Your learning cockpit')}</div>
+      <section className="hero-panel animate-rise rounded-[1.8rem] p-6 sm:p-8 lg:p-10">
+        <div className="relative z-10 grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,19rem)] lg:items-center">
+          <div className="min-w-0">
+            <div className="eyebrow panel-faint">{t('Your learning cockpit')}</div>
             <h1 className="mt-2.5 text-[1.9rem] font-semibold leading-[1.12] tracking-tight sm:text-4xl">
               {t(greeting())}, {firstName}.
               <br />
-              <span className="display-accent text-[#f2d9a4]">
+              <span className="display-accent text-[color:var(--tkc-panel-accent)]">
                 {data.continueLearning.length > 0
                   ? t('Pick up where you left off.')
                   : t('Start something new.')}
               </span>
             </h1>
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/55">
+            <p className="mt-4 max-w-xl text-sm leading-relaxed panel-muted">
               {data.continueLearning.length > 0
                 ? t(
                     'Small sessions compound. Finish a lesson, pass its knowledge check, and keep your certification path moving.',
@@ -105,44 +105,41 @@ export function DashboardPage() {
               )}
               <Link
                 to="/certifications"
-                className="btn border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                className="btn-panel"
               >
                 {t('Certification catalogue')}
               </Link>
             </div>
-
-            <div className="mt-8 grid max-w-xl grid-cols-3 gap-4 border-t border-white/10 pt-5">
-              <div>
-                <div className="text-2xl font-semibold">{data.stats.lessonsCompleted}</div>
-                <div className="mt-0.5 text-[0.64rem] uppercase tracking-[0.16em] text-white/40">
-                  {t('Lessons completed')}
-                </div>
-              </div>
-              <div>
-                <div className="text-2xl font-semibold">{data.stats.activeBadges}</div>
-                <div className="mt-0.5 text-[0.64rem] uppercase tracking-[0.16em] text-white/40">
-                  {t('Active badges')}
-                </div>
-              </div>
-              <div>
-                <div className="text-2xl font-semibold">{data.stats.certificationsAvailable}</div>
-                <div className="mt-0.5 text-[0.64rem] uppercase tracking-[0.16em] text-white/40">
-                  {t('Exams unlocked')}
-                </div>
-              </div>
-            </div>
           </div>
 
-          <div className="flex justify-center lg:justify-end">
-            <div className="rounded-full border border-white/10 bg-white/[0.04] p-3 backdrop-blur">
-              <ProgressRing value={overall} size={150} stroke={10} color="#f2d9a4" trackColor="rgba(255,255,255,0.12)">
+          <div className="rounded-2xl border panel-line panel-chip p-5 backdrop-blur">
+            <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col">
+              <ProgressRing
+                value={overall}
+                size={112}
+                stroke={9}
+                color="var(--tkc-panel-accent)"
+                trackColor="var(--tkc-panel-line)"
+              >
                 <div className="text-center">
-                  <div className="text-3xl font-semibold">{overall}%</div>
-                  <div className="mt-0.5 text-[0.6rem] uppercase tracking-[0.18em] text-white/45">
+                  <div className="text-2xl font-semibold tabular-nums">{overall}%</div>
+                  <div className="mt-0.5 text-[0.58rem] uppercase tracking-[0.16em] panel-faint">
                     {t('Curriculum')}
                   </div>
                 </div>
               </ProgressRing>
+              <div className="grid w-full grid-cols-3 gap-3 sm:flex-1">
+                {[
+                  { value: data.stats.lessonsCompleted, label: t('Lessons completed') },
+                  { value: data.stats.activeBadges, label: t('Active badges') },
+                  { value: data.stats.certificationsAvailable, label: t('Exams unlocked') },
+                ].map((item) => (
+                  <div key={item.label} className="text-center sm:text-left">
+                    <div className="text-xl font-semibold tabular-nums">{item.value}</div>
+                    <div className="mt-0.5 text-[0.7rem] leading-snug panel-faint">{item.label}</div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -150,21 +147,21 @@ export function DashboardPage() {
 
       <section>
         <SectionHeading
-          eyebrow="Next up"
-          title="Continue learning"
+          eyebrow={t('Next up')}
+          title={t('Continue learning')}
           action={
             <Link to="/learn" className="text-sm font-semibold text-brand hover:underline">
-              All learning paths
+              {t('All learning paths')}
             </Link>
           }
         />
         {data.continueLearning.length === 0 ? (
           <EmptyState
-            title="Every lesson is complete"
-            description="You have finished the current curriculum. Retake a certification or explore a new track."
+            title={t('Every lesson is complete')}
+            description={t('You have finished the current curriculum. Retake a certification or explore a new track.')}
             action={
               <Link to="/certifications" className="btn btn-primary">
-                View certifications
+                {t('View certifications')}
               </Link>
             }
           />
@@ -184,19 +181,19 @@ export function DashboardPage() {
                       className="rounded-full px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.12em]"
                       style={{ background: accent.soft, color: accent.ink }}
                     >
-                      {item.trackName}
+                      {t(item.trackCode === 'business' ? 'Business knowledge' : item.trackCode === 'technology' ? 'Technology' : 'Process & standards')}
                     </span>
                   </div>
                   <div className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                    {item.moduleTitle}
+                    {pick(item.moduleTitle, item.moduleTitleZh)}
                   </div>
                   <h3 className="mt-1.5 text-[1.02rem] font-semibold leading-snug group-hover:text-brand">
-                    {item.lessonTitle}
+                    {pick(item.lessonTitle, item.lessonTitleZh)}
                   </h3>
                   <div className="mt-auto pt-5">
                     <div className="flex items-center justify-between text-[0.7rem] font-medium text-muted">
-                      <span>{item.status === 'IN_PROGRESS' ? 'In progress' : 'Not started'}</span>
-                      <span>{item.progressPercent}% module</span>
+                      <span>{t(item.status === 'IN_PROGRESS' ? 'In progress' : 'Not started')}</span>
+                      <span>{t('{count}% module', { count: item.progressPercent })}</span>
                     </div>
                     <div className="progress-track mt-1.5">
                       <div
@@ -215,18 +212,21 @@ export function DashboardPage() {
       <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
         <section>
           <SectionHeading
-            eyebrow="Prove it"
-            title="Certifications to unlock"
-            description="Each badge is versioned and valid for a fixed period."
+            eyebrow={t('Prove it')}
+            title={t('Certifications to unlock')}
+            description={t('Each badge is versioned and valid for a fixed period.')}
             action={
               <Link to="/certifications" className="text-sm font-semibold text-brand hover:underline">
-                View all
+                {t('View all')}
               </Link>
             }
           />
           <div className="space-y-3">
             {certifications.length === 0 && (
-              <EmptyState title="No active certifications" description="New certifications will appear here." />
+              <EmptyState
+                title={t('No active certifications')}
+                description={t('New certifications will appear here.')}
+              />
             )}
             {certifications.map((cert) => {
               const state = certificationState(cert)
@@ -246,20 +246,22 @@ export function DashboardPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-muted">
-                        {cert.trackName} · v{cert.version}
+                        {pick(cert.trackName, cert.trackNameZh)} · v{cert.version}
                       </span>
-                      <StateChip tone={state.tone}>{state.label}</StateChip>
+                      <StateChip tone={state.tone}>{t(state.label)}</StateChip>
                     </div>
-                    <h3 className="mt-1 truncate text-[0.95rem] font-semibold">{cert.title}</h3>
+                    <h3 className="mt-1 truncate text-[0.95rem] font-semibold">
+                      {pick(cert.title, cert.titleZh)}
+                    </h3>
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-[0.7rem] text-muted">
                       <span className="inline-flex items-center gap-1">
-                        <Target className="size-3" /> {cert.passScore}% to pass
+                        <Target className="size-3" /> {t('{count}% to pass', { count: cert.passScore })}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="size-3" /> {cert.durationMinutes} min
+                        <Clock className="size-3" /> {t('{count} min', { count: cert.durationMinutes })}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <BookOpen className="size-3" /> {cert.questionCount} questions
+                        <BookOpen className="size-3" /> {t('{count} questions', { count: cert.questionCount })}
                       </span>
                     </div>
                   </div>
@@ -273,21 +275,21 @@ export function DashboardPage() {
         <section className="space-y-6">
           <div>
             <SectionHeading
-              eyebrow="Your shelf"
-              title="Recent badges"
+              eyebrow={t('Your shelf')}
+              title={t('Recent badges')}
               action={
                 <Link to="/badges" className="text-sm font-semibold text-brand hover:underline">
-                  All badges
+                  {t('All badges')}
                 </Link>
               }
             />
             {nextBadges.length === 0 ? (
               <EmptyState
-                title="No badges yet"
-                description="Pass a certification exam to earn your first versioned badge."
+                title={t('No badges yet')}
+                description={t('Pass a certification exam to earn your first versioned badge.')}
                 action={
                   <Link to="/certifications" className="btn btn-primary btn-sm">
-                    Find an exam
+                    {t('Find an exam')}
                   </Link>
                 }
               />
@@ -304,14 +306,18 @@ export function DashboardPage() {
             <div className="rounded-[1.2rem] border border-gold/25 bg-gold-soft/60 p-4">
               <div className="flex items-center gap-2 text-gold">
                 <Sparkles className="size-4" />
-                <span className="text-[0.68rem] font-bold uppercase tracking-[0.14em]">Expiring soon</span>
+                <span className="text-[0.68rem] font-bold uppercase tracking-[0.14em]">{t('Expiring soon')}</span>
               </div>
               <div className="mt-3 space-y-2.5">
                 {data.expiringSoon.map((item) => (
                   <div key={`${item.certificationTitle}-${item.version}`} className="text-sm">
-                    <div className="font-semibold text-ink">{item.certificationTitle}</div>
+                    <div className="font-semibold text-ink">{pick(item.certificationTitle, item.certificationTitleZh)}</div>
                     <div className="text-[0.72rem] text-muted">
-                      v{item.version} · expires {formatDate(item.expiresAt)} · {daysUntil(item.expiresAt)} days left
+                      {t('v{version} · expires {date} · {days} days left', {
+                        version: item.version,
+                        date: formatDate(item.expiresAt),
+                        days: daysUntil(item.expiresAt),
+                      })}
                     </div>
                   </div>
                 ))}
@@ -324,11 +330,11 @@ export function DashboardPage() {
       {tracks.data && (
         <section>
           <SectionHeading
-            eyebrow="Explore"
-            title="Learning paths"
+            eyebrow={t('Explore')}
+            title={t('Learning paths')}
             action={
               <Link to="/learn" className="text-sm font-semibold text-brand hover:underline">
-                Open catalogue
+                {t('Open catalogue')}
               </Link>
             }
           />
@@ -345,11 +351,16 @@ export function DashboardPage() {
                     <TrackGlyph icon={track.icon} accent={track.accent} />
                     <ArrowUpRight className="size-4 text-muted/50 transition group-hover:text-ink" />
                   </div>
-                  <h3 className="mt-4 text-[1rem] font-semibold">{track.name}</h3>
-                  <p className="mt-1 line-clamp-2 text-[0.8rem] leading-relaxed text-muted">{track.tagline}</p>
+                  <h3 className="mt-4 text-[1rem] font-semibold">{pick(track.name, track.nameZh)}</h3>
+                  <p className="mt-1 line-clamp-2 text-[0.8rem] leading-relaxed text-muted">
+                    {pick(track.tagline, track.taglineZh)}
+                  </p>
                   <div className="mt-4 flex items-center justify-between text-[0.7rem] font-medium text-muted">
                     <span>
-                      {track.moduleCount} modules · {track.lessonCount} lessons
+                      {t('{modules} modules · {lessons} lessons', {
+                        modules: track.moduleCount,
+                        lessons: track.lessonCount,
+                      })}
                     </span>
                     <span style={{ color: accent.main }}>{track.progressPercent}%</span>
                   </div>
@@ -374,8 +385,8 @@ export function DashboardPage() {
         ].map((item) => (
           <div key={item.title} className="rounded-2xl border border-line bg-surface/70 p-4">
             <item.icon className="size-4 text-muted" strokeWidth={1.7} />
-            <div className="mt-2.5 text-sm font-semibold">{item.title}</div>
-            <div className="mt-1 text-[0.75rem] leading-relaxed text-muted">{item.text}</div>
+            <div className="mt-2.5 text-sm font-semibold">{t(item.title)}</div>
+            <div className="mt-1 text-[0.75rem] leading-relaxed text-muted">{t(item.text)}</div>
           </div>
         ))}
       </div>

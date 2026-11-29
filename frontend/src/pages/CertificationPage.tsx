@@ -55,10 +55,28 @@ export function CertificationPage() {
     )
   }
 
-  const { certification: cert, rules, history } = detail.data
+  const { certification: cert, history } = detail.data
   const state = certificationState(cert)
   const accent = accentOf(cert.trackAccent)
   const activeAttempt = cert.userState.activeAttemptId
+  const levelName = cert.level ? t(levelLabel(cert.level)!) : null
+  const rules = [
+    t('Timed, closed-book assessment — the timer starts as soon as you begin.'),
+    t('Every question is multiple-select. Select all correct options; partial matches score zero.'),
+    t('You need {pass}% to pass. {questions} questions in {minutes} minutes.', {
+      pass: cert.passScore,
+      questions: cert.questionCount,
+      minutes: cert.durationMinutes,
+    }),
+    t('A pass issues a badge valid for {months} months. New versions supersede older badges.', {
+      months: cert.validMonths,
+    }),
+    levelName
+      ? t('All {level}-level lessons and knowledge checks must be completed before you can start.', {
+          level: levelName,
+        })
+      : t('All lessons and knowledge checks in the module must be completed before you can start.'),
+  ]
 
   const cta = () => {
     if (activeAttempt) {
@@ -247,7 +265,7 @@ export function CertificationPage() {
             {!cert.userState.eligible && !cert.userState.passed && cert.userState.ineligibleReason && (
               <div className="mt-3 flex gap-2 rounded-xl bg-paper px-3.5 py-3 text-[0.72rem] leading-relaxed text-muted">
                 <Lock className="mt-0.5 size-3.5 shrink-0" />
-                {cert.userState.ineligibleReason}
+                {t(cert.userState.ineligibleReason)}
               </div>
             )}
             {cert.userState.expired && (

@@ -49,9 +49,27 @@ public class BadgeStatusService {
                 badge.getIssuedAt(),
                 badge.getExpiresAt(),
                 statusOf(badge, now).name(),
-                certification == null ? null : certification.getTitleZh(),
+                certificationTitleZh(certification),
                 module == null ? null : module.getTitleZh()
         );
+    }
+
+    /**
+     * Badges stay pinned to the version they were issued for. When that version has no Chinese title of its own,
+     * fall back to the Chinese title of the same certification code so Chinese readers never see an English name.
+     */
+    private String certificationTitleZh(Certification certification) {
+        if (certification == null) {
+            return null;
+        }
+        if (certification.getTitleZh() != null && !certification.getTitleZh().isBlank()) {
+            return certification.getTitleZh();
+        }
+        return certifications.findByCodeOrderByEffectiveFromDesc(certification.getCode()).stream()
+                .map(Certification::getTitleZh)
+                .filter(titleZh -> titleZh != null && !titleZh.isBlank())
+                .findFirst()
+                .orElse(null);
     }
 
     public Map<UUID, ExamDtos.BadgeDto> toDtoMap(List<Badge> badges, Instant now) {

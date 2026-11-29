@@ -3,6 +3,8 @@ package com.treasury.knowledge.catalog;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -70,6 +72,10 @@ public class Lesson {
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ContentStatus status = ContentStatus.ACTIVE;
 
     protected Lesson() {
     }
@@ -141,6 +147,14 @@ public class Lesson {
 
     public String getLevel() {
         return level;
+    }
+
+    public ContentStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ContentStatus status) {
+        this.status = status;
     }
 
     public void setLevel(String level) {

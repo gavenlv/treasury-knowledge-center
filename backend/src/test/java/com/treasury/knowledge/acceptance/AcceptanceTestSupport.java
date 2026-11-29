@@ -94,6 +94,8 @@ abstract class AcceptanceTestSupport {
                 "Treasury", "ALM", "Analyst", Role.LEARNER, Instant.now()));
         User admin = users.save(new User(UUID.randomUUID(), "admin@test.local", "Admin", hash,
                 "Treasury", "ALM", "Head", Role.ADMIN, Instant.now()));
+        User publisher = users.save(new User(UUID.randomUUID(), "publisher@test.local", "Publisher", hash,
+                "Treasury", "ALM", "Content Lead", Role.PUBLISHER, Instant.now()));
 
         Track track = tracks.save(new Track(UUID.randomUUID(), "test-business", "Business Knowledge",
                 "Tagline", "Description", "gold", "landmark", 1, ContentStatus.ACTIVE));
@@ -132,6 +134,8 @@ abstract class AcceptanceTestSupport {
         Certification certification = certifications.save(new Certification(UUID.randomUUID(), "TEST-IRRBB", "1.0",
                 "IRRBB Test Certification", "Description", module.getId(), 80, 10, 25, 12,
                 ContentStatus.ACTIVE, LocalDate.now().minusDays(1), null, 1));
+        certification.setTitleZh("IRRBB 测试认证");
+        certifications.save(certification);
 
         List<Question> bank = new ArrayList<>();
         for (int index = 1; index <= 12; index++) {
@@ -153,7 +157,7 @@ abstract class AcceptanceTestSupport {
         progress.save(new LessonProgress(UUID.randomUUID(), learner.getId(), second.getId(),
                 ProgressStatus.COMPLETED, 0, 0, now, now));
 
-        fixture = new Fixture(learner, newbie, admin, track, module, first, second, certification, bank);
+        fixture = new Fixture(learner, newbie, admin, publisher, track, module, first, second, certification, bank);
     }
 
     protected static List<AnswerOption> options() {
@@ -177,6 +181,7 @@ abstract class AcceptanceTestSupport {
             User learner,
             User newbie,
             User admin,
+            User publisher,
             Track track,
             LearningModule module,
             Lesson firstLesson,

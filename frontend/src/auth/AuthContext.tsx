@@ -7,7 +7,7 @@ import type { User } from '../lib/types'
 interface AuthContextValue {
   user: User | null
   ready: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<User>
   logout: () => void
 }
 
@@ -58,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(response.token)
       setUser(response.user)
       queryClient.clear()
+      return response.user
     },
     [queryClient],
   )

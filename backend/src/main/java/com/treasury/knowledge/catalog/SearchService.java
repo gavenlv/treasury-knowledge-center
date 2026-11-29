@@ -42,15 +42,24 @@ public class SearchService {
         }
         String needle = query.toLowerCase(Locale.ROOT);
 
-        List<LearningModule> allModules = modules.findAll();
+        List<Track> trackList = tracks.findAll().stream()
+                .filter(track -> track.getStatus() == ContentStatus.ACTIVE)
+                .toList();
+        var trackById = trackList.stream().collect(Collectors.toMap(Track::getId, Function.identity()));
+        List<LearningModule> allModules = modules.findAll().stream()
+                .filter(module -> module.getStatus() == ContentStatus.ACTIVE
+                        && trackById.containsKey(module.getTrackId()))
+                .toList();
         var moduleById = allModules.stream().collect(Collectors.toMap(LearningModule::getId, Function.identity()));
-        var trackById = tracks.findAll().stream().collect(Collectors.toMap(Track::getId, Function.identity()));
 
         List<Scored> scored = new ArrayList<>();
 
         for (Lesson lesson : lessons.findAllByOrderByModuleIdAscSortOrderAsc()) {
             LearningModule module = moduleById.get(lesson.getModuleId());
-            Track track = module == null ? null : trackById.get(module.getTrackId());
+            if (lesson.getStatus() != ContentStatus.ACTIVE || module == null) {
+                continue;
+            }
+            Track track = trackById.get(module.getTrackId());
             int rank = rank(needle,
                     lesson.getTitle(), lesson.getTitleZh(),
                     lesson.getSubtitle(), lesson.getSubtitleZh());
@@ -100,8 +109,14 @@ public class SearchService {
         }
 
         for (Certification certification : certifications.findAll()) {
+            if (certification.getLifecycleStatus() != ContentStatus.ACTIVE) {
+                continue;
+            }
             LearningModule module = moduleById.get(certification.getModuleId());
-            Track track = module == null ? null : trackById.get(module.getTrackId());
+            if (module == null) {
+                continue;
+            }
+            Track track = trackById.get(module.getTrackId());
             int rank = rank(needle, certification.getTitle(), certification.getTitleZh());
             String snippet = null;
             String snippetZh = null;

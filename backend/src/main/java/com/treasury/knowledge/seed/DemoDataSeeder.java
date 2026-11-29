@@ -108,17 +108,21 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private void seedUsers() {
-        if (users.count() > 0) {
-            return;
-        }
         Instant now = Instant.now();
         Map<String, String> hashes = new HashMap<>();
+        int seeded = 0;
         for (DemoUser demo : demoUsers()) {
+            if (users.findByEmailIgnoreCase(demo.email()).isPresent()) {
+                continue;
+            }
             String hash = hashes.computeIfAbsent(demo.password(), passwordEncoder::encode);
             users.save(new User(UUID.randomUUID(), demo.email(), demo.name(), hash, demo.department(),
                     demo.team(), demo.title(), demo.role(), now.minus(180, ChronoUnit.DAYS)));
+            seeded++;
         }
-        log.info("Seeded {} demo users", demoUsers().size());
+        if (seeded > 0) {
+            log.info("Seeded {} new demo users", seeded);
+        }
     }
 
     private void seedContent() {
@@ -149,17 +153,13 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private void upsertTrack(SeedModels.TrackSeed seed, int fallbackOrder) {
-        Track track = tracks.findByCode(seed.code()).orElseGet(() -> new Track(UUID.randomUUID(), seed.code(),
-                seed.name(), seed.tagline(), seed.description(), seed.accent(), seed.icon(),
-                seed.sortOrder() == null ? fallbackOrder : seed.sortOrder(), ContentStatus.ACTIVE));
-        track.setName(seed.name());
-        track.setTagline(seed.tagline());
-        track.setDescription(seed.description());
-        track.setAccent(seed.accent());
-        track.setIcon(seed.icon());
-        track.setSortOrder(seed.sortOrder() == null ? fallbackOrder : seed.sortOrder());
-        track.setStatus(ContentStatus.ACTIVE);
-        tracks.save(track);
+        Track track = tracks.findByCode(seed.code()).orElse(null);
+        if (track == null) {
+            track = new Track(UUID.randomUUID(), seed.code(), seed.name(), seed.tagline(), seed.description(),
+                    seed.accent(), seed.icon(), seed.sortOrder() == null ? fallbackOrder : seed.sortOrder(),
+                    ContentStatus.ACTIVE);
+            tracks.save(track);
+        }
 
         int moduleOrder = 0;
         for (SeedModels.ModuleSeed moduleSeed : seed.modules()) {
@@ -170,24 +170,18 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private void upsertModule(Track track, SeedModels.ModuleSeed seed, int fallbackOrder) {
         int sortOrder = seed.sortOrder() == null ? fallbackOrder : seed.sortOrder();
-        LearningModule module = modules.findByCode(seed.code()).orElseGet(() -> new LearningModule(
-                UUID.randomUUID(), track.getId(), seed.code(), seed.title(), seed.summary(), seed.description(),
-                seed.level(), value(seed.estimatedMinutes(), 20), sortOrder, ContentStatus.ACTIVE,
-                seed.outcomes(), List.of(), Instant.now()));
-        module.setTrackId(track.getId());
-        module.setTitle(seed.title());
-        module.setSummary(seed.summary());
-        module.setDescription(seed.description());
-        module.setLevel(seed.level());
-        module.setEstimatedMinutes(value(seed.estimatedMinutes(), 20));
-        module.setSortOrder(sortOrder);
-        module.setStatus(ContentStatus.ACTIVE);
-        module.setOutcomes(seed.outcomes());
-        module.setVideos(seed.videos().stream()
-                .map(video -> new VideoLink(video.title(), video.url(), video.speaker(), video.duration(),
-                        video.summary(), null, null))
-                .toList());
-        modules.save(module);
+        LearningModule module = modules.findByCode(seed.code()).orElse(null);
+        if (module == null) {
+            module = new LearningModule(UUID.randomUUID(), track.getId(), seed.code(), seed.title(), seed.summary(),
+                    seed.description(), seed.level(), value(seed.estimatedMinutes(), 20), sortOrder,
+                    ContentStatus.ACTIVE, seed.outcomes(),
+                    seed.videos().stream()
+                            .map(video -> new VideoLink(video.title(), video.url(), video.speaker(), video.duration(),
+                                    video.summary(), null, null))
+                            .toList(),
+                    Instant.now());
+            modules.save(module);
+        }
 
         List<Lesson> existingLessons = lessons.findByModuleIdOrderBySortOrderAsc(module.getId());
         int lessonOrder = 0;
@@ -199,54 +193,33 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private void upsertLesson(LearningModule module, SeedModels.LessonSeed seed, int sortOrder,
                               List<Lesson> existingLessons) {
+        boolean exists = existingLessons.stream().anyMatch(item -> item.getSortOrder() == sortOrder);
+        if (exists) {
+            return;
+        }
         SeedModels.VideoSeed video = seed.video();
-        Lesson lesson = existingLessons.stream()
-                .filter(item -> item.getSortOrder() == sortOrder)
-                .findFirst()
-                .orElseGet(() -> new Lesson(UUID.randomUUID(), module.getId(), seed.title(), seed.subtitle(),
-                        seed.contentMd(), video == null ? null : video.title(),
-                        video == null ? null : video.url(), video == null ? null : video.speaker(),
-                        video == null ? null : video.summary(), seed.keyTakeaways(),
-                        value(seed.estimatedMinutes(), 15), sortOrder));
-        lesson.setTitle(seed.title());
-        lesson.setSubtitle(seed.subtitle());
-        lesson.setContentMd(seed.contentMd());
-        lesson.setVideoTitle(video == null ? null : video.title());
-        lesson.setVideoUrl(video == null ? null : video.url());
-        lesson.setVideoSpeaker(video == null ? null : video.speaker());
-        lesson.setVideoSummary(video == null ? null : video.summary());
-        lesson.setKeyTakeaways(seed.keyTakeaways());
-        lesson.setEstimatedMinutes(value(seed.estimatedMinutes(), 15));
+        Lesson lesson = new Lesson(UUID.randomUUID(), module.getId(), seed.title(), seed.subtitle(),
+                seed.contentMd(), video == null ? null : video.title(),
+                video == null ? null : video.url(), video == null ? null : video.speaker(),
+                video == null ? null : video.summary(), seed.keyTakeaways(),
+                value(seed.estimatedMinutes(), 15), sortOrder);
         lesson.setLevel(seed.level() == null || seed.level().isBlank() ? "INTERMEDIATE" : seed.level());
-        lesson.setSortOrder(sortOrder);
+        lesson.setStatus(ContentStatus.ACTIVE);
         lessons.save(lesson);
 
-        List<Question> existingPractice = questions.findByLessonIdOrderBySortOrderAsc(lesson.getId());
         int questionOrder = 0;
         for (SeedModels.QuestionSeed questionSeed : seed.practice()) {
             questionOrder++;
-            final int order = questionOrder;
-            Question built = toQuestion(questionSeed, QuestionScope.PRACTICE, lesson.getId(), null, questionOrder, null);
-            Question existing = existingPractice.stream()
-                    .filter(item -> item.getSortOrder() == order)
-                    .findFirst()
-                    .orElse(null);
-            if (existing == null) {
-                questions.save(built);
-            } else {
-                existing.setPrompt(built.getPrompt());
-                existing.setOptions(built.getOptions());
-                existing.setCorrectOptions(built.getCorrectOptions());
-                existing.setExplanation(built.getExplanation());
-                existing.setDifficulty(built.getDifficulty());
-                existing.setSortOrder(questionOrder);
-                questions.save(existing);
-            }
+            questions.save(toQuestion(questionSeed, QuestionScope.PRACTICE, lesson.getId(), null,
+                    questionOrder, null));
         }
     }
 
     private void upsertCertification(SeedModels.CertificationSeed seed, int fallbackOrder,
                                      Map<String, LearningModule> modulesByCode) {
+        if (certifications.findByCodeAndVersion(seed.code(), seed.version()).isPresent()) {
+            return;
+        }
         LearningModule module = modulesByCode.get(seed.moduleCode());
         if (module == null) {
             throw new IllegalStateException("Unknown module code in certification seed: " + seed.moduleCode());
@@ -263,50 +236,20 @@ public class DemoDataSeeder implements ApplicationRunner {
         int questionCount = bankSize == 0
                 ? 0
                 : Math.min(Math.max(1, value(seed.questionCount(), bankSize)), bankSize);
-        Certification certification = certifications.findByCodeAndVersion(seed.code(), seed.version())
-                .orElseGet(() -> new Certification(UUID.randomUUID(), seed.code(), seed.version(), seed.title(),
-                        seed.description(), module.getId(), value(seed.passScore(), 80), questionCount,
-                        value(seed.durationMinutes(), 20), value(seed.validMonths(), 12), status, effectiveFrom,
-                        retiredAt, sortOrder));
-        certification.setTitle(seed.title());
-        certification.setDescription(seed.description());
-        certification.setModuleId(module.getId());
-        certification.setPassScore(value(seed.passScore(), 80));
-        certification.setQuestionCount(questionCount);
-        certification.setDurationMinutes(value(seed.durationMinutes(), 20));
-        certification.setValidMonths(value(seed.validMonths(), 12));
+        Certification certification = new Certification(UUID.randomUUID(), seed.code(), seed.version(), seed.title(),
+                seed.description(), module.getId(), value(seed.passScore(), 80), questionCount,
+                value(seed.durationMinutes(), 20), value(seed.validMonths(), 12), status, effectiveFrom,
+                retiredAt, sortOrder);
         certification.setLevel(seed.level());
-        certification.setLifecycleStatus(status);
-        certification.setEffectiveFrom(effectiveFrom);
-        certification.setRetiredAt(retiredAt);
-        certification.setSortOrder(sortOrder);
         certifications.save(certification);
 
         List<Lesson> moduleLessons = lessons.findByModuleIdOrderBySortOrderAsc(module.getId());
-        List<Question> existingExam = questions.findByCertificationIdOrderBySortOrderAsc(certification.getId());
         int questionOrder = 0;
         for (SeedModels.QuestionSeed questionSeed : seed.questions()) {
             questionOrder++;
-            final int order = questionOrder;
             UUID sourceLessonId = resolveLessonId(moduleLessons, questionSeed.lessonOrder());
-            Question built = toQuestion(questionSeed, QuestionScope.EXAM, null, certification.getId(), questionOrder,
-                    sourceLessonId);
-            Question existing = existingExam.stream()
-                    .filter(item -> item.getSortOrder() == order)
-                    .findFirst()
-                    .orElse(null);
-            if (existing == null) {
-                questions.save(built);
-            } else {
-                existing.setPrompt(built.getPrompt());
-                existing.setOptions(built.getOptions());
-                existing.setCorrectOptions(built.getCorrectOptions());
-                existing.setExplanation(built.getExplanation());
-                existing.setDifficulty(built.getDifficulty());
-                existing.setSortOrder(questionOrder);
-                existing.setSourceLessonId(sourceLessonId);
-                questions.save(existing);
-            }
+            questions.save(toQuestion(questionSeed, QuestionScope.EXAM, null, certification.getId(),
+                    questionOrder, sourceLessonId));
         }
     }
 
@@ -489,6 +432,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         return List.of(
                 new DemoUser("admin@treasury.example", "Alex Chen", "Treasury", "ALM & Capital",
                         "Head of Treasury Analytics", Role.ADMIN, "Admin#2026"),
+                new DemoUser("publisher@treasury.example", "Pia Publisher", "Treasury", "ALM & Capital",
+                        "Treasury Content Lead", Role.PUBLISHER, "Publisher#2026"),
                 new DemoUser("jordan.lee@treasury.example", "Jordan Lee", "Treasury", "Liquidity",
                         "Senior Treasury Analyst", Role.LEARNER, "Learner#2026"),
                 new DemoUser("mei.lin@treasury.example", "Mei Lin", "Treasury", "ALM & Capital",

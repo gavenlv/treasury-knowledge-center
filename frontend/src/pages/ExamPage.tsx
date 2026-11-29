@@ -14,7 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { api } from '../lib/api'
-import { cn, formatTimer } from '../lib/ui'
+import { cn, formatTimer, levelLabel } from '../lib/ui'
 import { Modal } from '../components/Modal'
 import { StudyMaterialCard } from '../components/StudyMaterialCard'
 import { InlineError } from '../components/Ui'
@@ -157,7 +157,7 @@ export function ExamPage() {
       <header className="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur-lg">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-[0.65rem] font-extrabold text-white">
+            <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#00b598] text-[0.65rem] font-extrabold text-white">
               TK
             </div>
             <div className="min-w-0">
@@ -181,7 +181,7 @@ export function ExamPage() {
               {panelOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
               <span className="hidden sm:inline">{t('Study panel')}</span>
             </button>
-            <div className={cn('flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-sm font-bold tabular-nums', timerTone)}>
+            <div className={cn('flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2 text-sm font-bold tabular-nums', timerTone)}>
               <Clock className="size-3.5" />
               {remaining == null ? '--:--' : formatTimer(remaining)}
             </div>
@@ -209,10 +209,10 @@ export function ExamPage() {
             <div className="card p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-ink px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] text-white">
+                  <span className="pill-strong">
                     {t('Question {index} of {count}', { index: index + 1, count: total })}
                   </span>
-                  <span className="chip">{current.difficulty}</span>
+                  <span className="chip">{t(levelLabel(current.difficulty) ?? current.difficulty)}</span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[0.68rem] font-medium text-muted">
                   <Check className="size-3.5" /> {t('Select all that apply')}
@@ -238,7 +238,7 @@ export function ExamPage() {
                       <span
                         className={cn(
                           'ml-auto mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border',
-                          isSelected ? 'border-brand bg-brand text-white' : 'border-line bg-white',
+                          isSelected ? 'border-brand bg-brand text-white' : 'border-line bg-surface',
                         )}
                       >
                         {isSelected && <Check className="size-3" strokeWidth={3} />}
@@ -309,7 +309,7 @@ export function ExamPage() {
                       'grid aspect-square place-items-center rounded-lg border text-[0.72rem] font-bold transition',
                       isAnswered
                         ? 'border-brand/40 bg-brand-soft text-brand-deep'
-                        : 'border-line bg-white text-muted hover:border-line-strong',
+                        : 'border-line bg-surface text-muted hover:border-line-strong',
                       isCurrent && 'ring-2 ring-brand ring-offset-1',
                     )}
                   >

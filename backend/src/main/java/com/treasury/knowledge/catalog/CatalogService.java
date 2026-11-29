@@ -39,9 +39,21 @@ public class CatalogService {
     }
 
     public List<CatalogDtos.TrackCard> listTracks(UUID userId) {
-        List<Track> allTracks = tracks.findAllByOrderBySortOrderAsc();
-        List<LearningModule> allModules = modules.findAllByOrderBySortOrderAsc();
-        List<Lesson> allLessons = lessons.findAllByOrderByModuleIdAscSortOrderAsc();
+        List<Track> allTracks = tracks.findAllByOrderBySortOrderAsc().stream()
+                .filter(track -> track.getStatus() == ContentStatus.ACTIVE)
+                .toList();
+        Map<UUID, Track> activeTracks = allTracks.stream()
+                .collect(Collectors.toMap(Track::getId, Function.identity()));
+        List<LearningModule> allModules = modules.findAllByOrderBySortOrderAsc().stream()
+                .filter(module -> module.getStatus() == ContentStatus.ACTIVE
+                        && activeTracks.containsKey(module.getTrackId()))
+                .toList();
+        Map<UUID, LearningModule> activeModules = allModules.stream()
+                .collect(Collectors.toMap(LearningModule::getId, Function.identity()));
+        List<Lesson> allLessons = lessons.findAllByOrderByModuleIdAscSortOrderAsc().stream()
+                .filter(lesson -> lesson.getStatus() == ContentStatus.ACTIVE
+                        && activeModules.containsKey(lesson.getModuleId()))
+                .toList();
         Map<UUID, LessonProgress> progressByLesson = progressMap(userId);
 
         Map<UUID, List<LearningModule>> modulesByTrack = allModules.stream()
@@ -66,12 +78,18 @@ public class CatalogService {
 
     public CatalogDtos.TrackDetail getTrack(String code, UUID userId) {
         Track track = tracks.findByCode(code)
+                .filter(item -> item.getStatus() == ContentStatus.ACTIVE)
                 .orElseThrow(() -> ApiException.notFound("Learning track not found."));
-        List<LearningModule> trackModules = modules.findByTrackIdOrderBySortOrderAsc(track.getId());
-        List<Certification> allCertifications = certifications.findAllByOrderBySortOrderAsc();
+        List<LearningModule> trackModules = modules.findByTrackIdOrderBySortOrderAsc(track.getId()).stream()
+                .filter(module -> module.getStatus() == ContentStatus.ACTIVE)
+                .toList();
+        List<Certification> allCertifications = certifications.findAllByOrderBySortOrderAsc().stream()
+                .filter(certification -> certification.getLifecycleStatus() == ContentStatus.ACTIVE)
+                .toList();
         Map<UUID, List<Certification>> certsByModule = allCertifications.stream()
                 .collect(Collectors.groupingBy(Certification::getModuleId));
         Map<UUID, List<Lesson>> lessonsByModule = lessons.findAllByOrderByModuleIdAscSortOrderAsc().stream()
+                .filter(lesson -> lesson.getStatus() == ContentStatus.ACTIVE)
                 .collect(Collectors.groupingBy(Lesson::getModuleId));
         Map<UUID, LessonProgress> progressByLesson = progressMap(userId);
 
@@ -98,10 +116,14 @@ public class CatalogService {
 
     public CatalogDtos.ModuleDetail getModule(UUID moduleId, UUID userId) {
         LearningModule module = modules.findById(moduleId)
+                .filter(item -> item.getStatus() == ContentStatus.ACTIVE)
                 .orElseThrow(() -> ApiException.notFound("Module not found."));
         Track track = tracks.findById(module.getTrackId())
+                .filter(item -> item.getStatus() == ContentStatus.ACTIVE)
                 .orElseThrow(() -> ApiException.notFound("Track not found."));
-        List<Lesson> moduleLessons = lessons.findByModuleIdOrderBySortOrderAsc(module.getId());
+        List<Lesson> moduleLessons = lessons.findByModuleIdOrderBySortOrderAsc(module.getId()).stream()
+                .filter(lesson -> lesson.getStatus() == ContentStatus.ACTIVE)
+                .toList();
         Map<UUID, LessonProgress> progressByLesson = progressMap(userId);
         Map<UUID, Long> practiceCounts = questions.findAll().stream()
                 .filter(question -> question.getLessonId() != null)
@@ -197,9 +219,7 @@ public class CatalogService {
         return certifications.stream()
                 .filter(certification -> certification.getLifecycleStatus() == ContentStatus.ACTIVE)
                 .findFirst()
-                .orElseGet(() -> certifications.stream()
-                        .max(Comparator.comparing(Certification::getEffectiveFrom))
-                        .orElse(null));
+                .orElse(null);
     }
 
     public static int percent(int part, int total) {

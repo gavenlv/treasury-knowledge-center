@@ -19,7 +19,7 @@ function destination(hit: SearchHit): string | null {
   return null
 }
 
-export function SearchBox({ dark = true, onNavigate }: { dark?: boolean; onNavigate?: () => void }) {
+export function SearchBox({ onNavigate }: { onNavigate?: () => void }) {
   const { t, pick } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
@@ -115,23 +115,15 @@ export function SearchBox({ dark = true, onNavigate }: { dark?: boolean; onNavig
   return (
     <div ref={wrapperRef} className="relative w-full">
       <div
-        className={cn(
-          'flex items-center gap-2 rounded-lg border px-2.5 transition',
-          dark
-            ? 'border-white/12 bg-white/[0.07] text-white focus-within:border-white/30 focus-within:bg-white/[0.12]'
-            : 'border-line bg-white text-ink focus-within:border-ink/30',
-        )}
+        className="flex items-center gap-2 rounded-lg border border-header-ink/15 bg-header-ink/[0.06] px-2.5 text-header-ink transition focus-within:border-header-ink/30 focus-within:bg-header-ink/[0.1]"
       >
-        <Search className={cn('size-4 shrink-0', dark ? 'text-white/40' : 'text-ink/40')} strokeWidth={1.9} />
+        <Search className="size-4 shrink-0 text-header-ink/45" strokeWidth={1.9} />
         <input
           type="text"
           value={query}
           placeholder={t('Search lessons, modules and certifications')}
           aria-label={t('Search')}
-          className={cn(
-            'h-9 w-full bg-transparent text-[0.8rem] outline-none',
-            dark ? 'text-white placeholder:text-white/35' : 'text-ink placeholder:text-ink/35',
-          )}
+          className="h-9 w-full bg-transparent text-[0.8rem] text-header-ink outline-none placeholder:text-header-ink/40"
           onChange={(event) => {
             setQuery(event.target.value)
             setOpen(true)
@@ -140,16 +132,13 @@ export function SearchBox({ dark = true, onNavigate }: { dark?: boolean; onNavig
           onKeyDown={onKeyDown}
         />
         {loading ? (
-          <Loader2 className={cn('size-3.5 shrink-0 animate-spin', dark ? 'text-white/50' : 'text-ink/45')} />
+          <Loader2 className="size-3.5 shrink-0 animate-spin text-header-ink/50" />
         ) : (
           query && (
             <button
               type="button"
               aria-label={t('Clear search')}
-              className={cn(
-                'shrink-0 rounded p-0.5 transition',
-                dark ? 'text-white/40 hover:text-white' : 'text-ink/40 hover:text-ink',
-              )}
+              className="shrink-0 rounded p-0.5 text-header-ink/45 transition hover:text-header-ink"
               onClick={() => {
                 setQuery('')
                 setHits([])
@@ -162,7 +151,7 @@ export function SearchBox({ dark = true, onNavigate }: { dark?: boolean; onNavig
       </div>
 
       {showPanel && (
-        <div className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-50 overflow-hidden rounded-xl border border-line bg-white shadow-[0_18px_40px_-18px_rgba(6,12,32,0.45)]">
+        <div className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-50 overflow-hidden rounded-xl border border-line bg-surface shadow-[0_18px_40px_-18px_rgba(6,12,32,0.45)]">
           {tooShort ? (
             <p className="px-3 py-3 text-[0.72rem] text-ink/45">{t('Type at least 2 characters')}</p>
           ) : hits.length === 0 ? (
@@ -186,7 +175,7 @@ export function SearchBox({ dark = true, onNavigate }: { dark?: boolean; onNavig
                       onClick={() => select(hit)}
                       className={cn(
                         'flex w-full items-start gap-2.5 px-3 py-2 text-left transition',
-                        index === activeIndex ? 'bg-brand/[0.08]' : 'hover:bg-slate-50',
+                        index === activeIndex ? 'bg-brand/[0.08]' : 'hover:bg-paper',
                       )}
                     >
                       <Icon className="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={1.9} />

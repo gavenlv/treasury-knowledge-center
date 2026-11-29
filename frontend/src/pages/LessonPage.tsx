@@ -201,7 +201,7 @@ export function LessonPage() {
                 className="relative grid size-16 shrink-0 place-items-center rounded-2xl"
                 style={{ background: accent.gradient }}
               >
-                <div className="grid size-9 place-items-center rounded-full bg-white/90 text-ink shadow">
+                <div className="grid size-9 place-items-center rounded-full bg-white/90 text-night shadow">
                   <Play className="ml-0.5 size-3.5 fill-ink" />
                 </div>
               </div>
@@ -247,7 +247,7 @@ export function LessonPage() {
           {(data.keyTakeaways.length > 0 || (bilingual && data.keyTakeawaysZh?.length)) && (
             <section
               className="mt-8 rounded-[1.2rem] border p-5"
-              style={{ background: accent.soft, borderColor: `${accent.main}2e` }}
+              style={{ background: accent.soft, borderColor: `color-mix(in srgb, ${accent.main} 18%, transparent)` }}
             >
               <div className="flex items-center gap-2 text-[0.65rem] font-bold uppercase tracking-[0.16em]" style={{ color: accent.ink }}>
                 <Sparkles className="size-3.5" /> {t('Key takeaways')}
@@ -255,7 +255,7 @@ export function LessonPage() {
               {bilingual && data.keyTakeawaysZh?.length ? (
                 <div className="mt-3 grid gap-4 md:grid-cols-2">
                   <div>
-                    <div className="mb-2 text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted">English</div>
+                    <div className="mb-2 text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted">{t('English')}</div>
                     <ul className="space-y-2.5">
                       {data.keyTakeaways.map((takeaway) => (
                         <li key={takeaway} className="flex gap-2.5 text-[0.86rem] leading-relaxed text-ink/80">

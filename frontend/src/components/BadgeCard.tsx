@@ -1,8 +1,10 @@
 import { Award, Sparkles } from 'lucide-react'
 import type { BadgeDto } from '../lib/types'
 import { cn, formatDate, statusLabel } from '../lib/ui'
+import { useI18n } from '../i18n'
 
 export function BadgeCard({ badge, compact = false }: { badge: BadgeDto; compact?: boolean }) {
+  const { t, pick } = useI18n()
   const active = badge.status === 'ACTIVE'
   const superseded = badge.status === 'SUPERSEDED'
 
@@ -10,7 +12,7 @@ export function BadgeCard({ badge, compact = false }: { badge: BadgeDto; compact
     <div
       className={cn(
         'relative overflow-hidden rounded-[1.2rem] border transition-transform',
-        active && 'border-gold/40 bg-ink text-white',
+        active && 'border-gold/40 feature-panel',
         superseded && 'border-line bg-surface',
         !active && !superseded && 'border-line bg-paper-deep/60',
       )}
@@ -38,7 +40,7 @@ export function BadgeCard({ badge, compact = false }: { badge: BadgeDto; compact
             <span
               className={cn(
                 'rounded-full px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.14em]',
-                active ? 'bg-white/15 text-white/85' : 'bg-white text-muted',
+                active ? 'panel-chip panel-muted' : 'bg-surface text-muted',
               )}
             >
               v{badge.version}
@@ -51,31 +53,31 @@ export function BadgeCard({ badge, compact = false }: { badge: BadgeDto; compact
                 !active && !superseded && 'bg-rose-soft text-rose',
               )}
             >
-              {statusLabel(badge.status)}
+              {t(statusLabel(badge.status))}
             </span>
           </div>
           <h3 className={cn('mt-2 font-semibold leading-tight', compact ? 'text-sm' : 'text-base')}>
-            {badge.certificationTitle}
+            {pick(badge.certificationTitle, badge.certificationTitleZh)}
           </h3>
-          <p className={cn('mt-0.5 text-xs', active ? 'text-white/60' : 'text-muted')}>
-            {badge.moduleTitle ?? badge.certificationCode}
+          <p className={cn('mt-0.5 text-xs', active ? 'panel-muted' : 'text-muted')}>
+            {pick(badge.moduleTitle, badge.moduleTitleZh) ?? badge.certificationCode}
           </p>
           {!compact && (
             <div
               className={cn(
                 'mt-4 grid grid-cols-2 gap-3 border-t pt-3 text-[0.7rem]',
-                active ? 'border-white/15 text-white/60' : 'border-line text-muted',
+                active ? 'panel-line panel-muted' : 'border-line text-muted',
               )}
             >
               <div>
-                <div className="uppercase tracking-[0.12em]">Issued</div>
-                <div className={cn('mt-0.5 font-semibold', active ? 'text-white' : 'text-ink')}>
+                <div className="uppercase tracking-[0.12em]">{t('Issued')}</div>
+                <div className={cn('mt-0.5 font-semibold', active ? 'panel-ink' : 'text-ink')}>
                   {formatDate(badge.issuedAt)}
                 </div>
               </div>
               <div>
-                <div className="uppercase tracking-[0.12em]">Expires</div>
-                <div className={cn('mt-0.5 font-semibold', active ? 'text-white' : 'text-ink')}>
+                <div className="uppercase tracking-[0.12em]">{t('Expires')}</div>
+                <div className={cn('mt-0.5 font-semibold', active ? 'panel-ink' : 'text-ink')}>
                   {formatDate(badge.expiresAt)}
                 </div>
               </div>
@@ -84,9 +86,9 @@ export function BadgeCard({ badge, compact = false }: { badge: BadgeDto; compact
         </div>
         {!compact && (
           <div className="absolute bottom-4 right-5 text-right">
-            <div className={cn('text-2xl font-semibold', active ? 'text-white' : 'text-ink')}>{badge.score}%</div>
-            <div className={cn('text-[0.62rem] uppercase tracking-[0.14em]', active ? 'text-white/50' : 'text-muted')}>
-              score
+            <div className={cn('text-2xl font-semibold', active ? 'panel-ink' : 'text-ink')}>{badge.score}%</div>
+            <div className={cn('text-[0.62rem] uppercase tracking-[0.14em]', active ? 'panel-faint' : 'text-muted')}>
+              {t('score')}
             </div>
           </div>
         )}

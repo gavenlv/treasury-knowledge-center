@@ -83,13 +83,13 @@ public class TranslationOverlaySeeder implements ApplicationRunner {
             if (track == null) {
                 continue;
             }
-            if (translation.nameZh() != null) {
+            if (translation.nameZh() != null && blank(track.getNameZh())) {
                 track.setNameZh(translation.nameZh());
             }
-            if (translation.taglineZh() != null) {
+            if (translation.taglineZh() != null && blank(track.getTaglineZh())) {
                 track.setTaglineZh(translation.taglineZh());
             }
-            if (translation.descriptionZh() != null) {
+            if (translation.descriptionZh() != null && blank(track.getDescriptionZh())) {
                 track.setDescriptionZh(translation.descriptionZh());
             }
             tracks.save(track);
@@ -105,16 +105,16 @@ public class TranslationOverlaySeeder implements ApplicationRunner {
             if (module == null) {
                 continue;
             }
-            if (translation.titleZh() != null) {
+            if (translation.titleZh() != null && blank(module.getTitleZh())) {
                 module.setTitleZh(translation.titleZh());
             }
-            if (translation.summaryZh() != null) {
+            if (translation.summaryZh() != null && blank(module.getSummaryZh())) {
                 module.setSummaryZh(translation.summaryZh());
             }
-            if (translation.descriptionZh() != null) {
+            if (translation.descriptionZh() != null && blank(module.getDescriptionZh())) {
                 module.setDescriptionZh(translation.descriptionZh());
             }
-            if (translation.outcomesZh() != null) {
+            if (translation.outcomesZh() != null && isEmpty(module.getOutcomesZh())) {
                 module.setOutcomesZh(translation.outcomesZh());
             }
             if (translation.videos() != null && !translation.videos().isEmpty()) {
@@ -133,7 +133,10 @@ public class TranslationOverlaySeeder implements ApplicationRunner {
             if (index < 0 || index >= result.size()) {
                 continue;
             }
-            result.set(index, result.get(index).withTranslations(translation.titleZh(), translation.summaryZh()));
+            VideoLink current = result.get(index);
+            String titleZh = blank(current.titleZh()) ? translation.titleZh() : current.titleZh();
+            String summaryZh = blank(current.summaryZh()) ? translation.summaryZh() : current.summaryZh();
+            result.set(index, current.withTranslations(titleZh, summaryZh));
         }
         return result;
     }
@@ -152,22 +155,22 @@ public class TranslationOverlaySeeder implements ApplicationRunner {
             if (lesson == null) {
                 continue;
             }
-            if (translation.titleZh() != null) {
+            if (translation.titleZh() != null && blank(lesson.getTitleZh())) {
                 lesson.setTitleZh(translation.titleZh());
             }
-            if (translation.subtitleZh() != null) {
+            if (translation.subtitleZh() != null && blank(lesson.getSubtitleZh())) {
                 lesson.setSubtitleZh(translation.subtitleZh());
             }
-            if (translation.contentMdZh() != null) {
+            if (translation.contentMdZh() != null && blank(lesson.getContentMdZh())) {
                 lesson.setContentMdZh(translation.contentMdZh());
             }
-            if (translation.keyTakeawaysZh() != null) {
+            if (translation.keyTakeawaysZh() != null && isEmpty(lesson.getKeyTakeawaysZh())) {
                 lesson.setKeyTakeawaysZh(translation.keyTakeawaysZh());
             }
-            if (translation.videoTitleZh() != null) {
+            if (translation.videoTitleZh() != null && blank(lesson.getVideoTitleZh())) {
                 lesson.setVideoTitleZh(translation.videoTitleZh());
             }
-            if (translation.videoSummaryZh() != null) {
+            if (translation.videoSummaryZh() != null && blank(lesson.getVideoSummaryZh())) {
                 lesson.setVideoSummaryZh(translation.videoSummaryZh());
             }
             lessons.save(lesson);
@@ -205,10 +208,10 @@ public class TranslationOverlaySeeder implements ApplicationRunner {
             if (certification == null) {
                 continue;
             }
-            if (translation.titleZh() != null) {
+            if (translation.titleZh() != null && blank(certification.getTitleZh())) {
                 certification.setTitleZh(translation.titleZh());
             }
-            if (translation.descriptionZh() != null) {
+            if (translation.descriptionZh() != null && blank(certification.getDescriptionZh())) {
                 certification.setDescriptionZh(translation.descriptionZh());
             }
             certifications.save(certification);
@@ -231,13 +234,13 @@ public class TranslationOverlaySeeder implements ApplicationRunner {
     }
 
     private void applyQuestionTranslation(Question question, QuestionTranslation translation) {
-        if (translation.promptZh() != null) {
+        if (translation.promptZh() != null && blank(question.getPromptZh())) {
             question.setPromptZh(translation.promptZh());
         }
-        if (translation.explanationZh() != null) {
+        if (translation.explanationZh() != null && blank(question.getExplanationZh())) {
             question.setExplanationZh(translation.explanationZh());
         }
-        if (translation.optionsZh() != null) {
+        if (translation.optionsZh() != null && isEmpty(question.getOptionsZh())) {
             List<AnswerOption> optionsZh = new ArrayList<>();
             List<AnswerOption> baseOptions = question.getOptions();
             for (int i = 0; i < translation.optionsZh().size(); i++) {
@@ -282,6 +285,14 @@ public class TranslationOverlaySeeder implements ApplicationRunner {
 
     private static <T> List<T> safe(List<T> value) {
         return value == null ? List.of() : value;
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static <T> boolean isEmpty(List<T> value) {
+        return value == null || value.isEmpty();
     }
 
     public record TranslationFile(List<TrackTranslation> tracks, List<ModuleTranslation> modules,

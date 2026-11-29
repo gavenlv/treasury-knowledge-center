@@ -34,16 +34,23 @@ export function initials(name: string): string {
     .join('')
 }
 
+function uiLocale(): string {
+  if (typeof document !== 'undefined' && document.documentElement.lang.toLowerCase().startsWith('zh')) {
+    return 'zh-CN'
+  }
+  return 'en-GB'
+}
+
 export function formatDate(value?: string | null): string {
   if (!value) return '—'
-  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(
+  return new Intl.DateTimeFormat(uiLocale(), { day: '2-digit', month: 'short', year: 'numeric' }).format(
     new Date(value),
   )
 }
 
 export function formatDateTime(value?: string | null): string {
   if (!value) return '—'
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(uiLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -73,22 +80,22 @@ export interface Accent {
 
 const accents: Record<string, Accent> = {
   gold: {
-    main: '#a97a22',
-    soft: '#f8efd9',
-    ink: '#6f4c0d',
-    gradient: 'linear-gradient(135deg, #f3dfae, #d8b46a)',
+    main: 'var(--accent-gold-main)',
+    soft: 'var(--accent-gold-soft)',
+    ink: 'var(--accent-gold-ink)',
+    gradient: 'var(--accent-gold-gradient)',
   },
   azure: {
-    main: '#1f5fd6',
-    soft: '#e6effc',
-    ink: '#123a87',
-    gradient: 'linear-gradient(135deg, #cfe0ff, #7fa8f5)',
+    main: 'var(--accent-azure-main)',
+    soft: 'var(--accent-azure-soft)',
+    ink: 'var(--accent-azure-ink)',
+    gradient: 'var(--accent-azure-gradient)',
   },
   mint: {
-    main: '#00997f',
-    soft: '#e2f5f0',
-    ink: '#00614f',
-    gradient: 'linear-gradient(135deg, #c6efe6, #74d6c5)',
+    main: 'var(--accent-mint-main)',
+    soft: 'var(--accent-mint-soft)',
+    ink: 'var(--accent-mint-ink)',
+    gradient: 'var(--accent-mint-gradient)',
   },
 }
 

@@ -13,6 +13,18 @@ import type {
   ProgressCheckResponse,
   SearchResponse,
   StartAttemptResponse,
+  StudioCertification,
+  StudioCertificationInput,
+  StudioContent,
+  StudioLesson,
+  StudioLessonInput,
+  StudioModule,
+  StudioModuleInput,
+  StudioQuestion,
+  StudioQuestionInput,
+  StudioStatus,
+  StudioTrack,
+  StudioTrackInput,
   TrackCard,
   TrackDetail,
   User,
@@ -97,6 +109,10 @@ function jsonBody(value: unknown): RequestInit {
   return { method: 'POST', body: JSON.stringify(value) }
 }
 
+function patchBody(value: unknown): RequestInit {
+  return { method: 'PATCH', body: JSON.stringify(value) }
+}
+
 export const api = {
   auth: {
     login: (email: string, password: string) =>
@@ -136,5 +152,38 @@ export const api = {
       const suffix = department ? `?department=${encodeURIComponent(department)}` : ''
       return request<AdminStats>(`/admin/stats${suffix}`)
     },
+  },
+  studio: {
+    content: () => request<StudioContent>('/studio/content'),
+    createTrack: (body: StudioTrackInput) => request<StudioTrack>('/studio/tracks', jsonBody(body)),
+    updateTrack: (id: string, body: StudioTrackInput) =>
+      request<StudioTrack>(`/studio/tracks/${id}`, patchBody(body)),
+    createModule: (trackId: string, body: StudioModuleInput) =>
+      request<StudioModule>(`/studio/tracks/${trackId}/modules`, jsonBody(body)),
+    updateModule: (id: string, body: StudioModuleInput) =>
+      request<StudioModule>(`/studio/modules/${id}`, patchBody(body)),
+    createLesson: (moduleId: string, body: StudioLessonInput) =>
+      request<StudioLesson>(`/studio/modules/${moduleId}/lessons`, jsonBody(body)),
+    updateLesson: (id: string, body: StudioLessonInput) =>
+      request<StudioLesson>(`/studio/lessons/${id}`, patchBody(body)),
+    createCertification: (body: StudioCertificationInput) =>
+      request<StudioCertification>('/studio/certifications', jsonBody(body)),
+    updateCertification: (id: string, body: StudioCertificationInput) =>
+      request<StudioCertification>(`/studio/certifications/${id}`, patchBody(body)),
+    setStatus: (resource: 'tracks' | 'modules' | 'lessons' | 'certifications', id: string, status: StudioStatus) =>
+      request<{ id: string; resource: string; status: StudioStatus }>(
+        `/studio/${resource}/${id}/status`,
+        patchBody({ status }),
+      ),
+    practiceQuestions: (lessonId: string) =>
+      request<StudioQuestion[]>(`/studio/lessons/${lessonId}/questions`),
+    createPracticeQuestion: (lessonId: string, body: StudioQuestionInput) =>
+      request<StudioQuestion>(`/studio/lessons/${lessonId}/questions`, jsonBody(body)),
+    examQuestions: (certificationId: string) =>
+      request<StudioQuestion[]>(`/studio/certifications/${certificationId}/questions`),
+    createExamQuestion: (certificationId: string, body: StudioQuestionInput) =>
+      request<StudioQuestion>(`/studio/certifications/${certificationId}/questions`, jsonBody(body)),
+    updateQuestion: (id: string, body: StudioQuestionInput) =>
+      request<StudioQuestion>(`/studio/questions/${id}`, patchBody(body)),
   },
 }

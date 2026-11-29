@@ -9,6 +9,7 @@ import { useI18n } from '../i18n'
 
 const demoAccounts = [
   { label: 'Learner', email: 'jordan.lee@treasury.example', password: 'Learner#2026' },
+  { label: 'Publisher', email: 'publisher@treasury.example', password: 'Publisher#2026' },
   { label: 'Admin', email: 'admin@treasury.example', password: 'Admin#2026' },
 ]
 
@@ -34,8 +35,9 @@ export function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await login(email.trim(), password)
-      navigate(from, { replace: true })
+      const signedIn = await login(email.trim(), password)
+      const destination = from === '/' && signedIn.role === 'PUBLISHER' ? '/studio' : from
+      navigate(destination, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('Unable to sign in right now.'))
     } finally {
@@ -45,27 +47,27 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <section className="hero-panel relative hidden flex-col justify-between p-12 text-white lg:flex">
+      <section className="hero-panel relative hidden flex-col justify-between p-12 lg:flex">
         <div className="relative z-10">
           <Link to="/" className="flex items-center gap-3">
-            <div className="grid size-11 place-items-center rounded-xl bg-white/10 text-sm font-extrabold backdrop-blur">
+            <div className="grid size-11 place-items-center rounded-xl panel-chip text-sm font-extrabold backdrop-blur">
               TK
             </div>
             <div>
               <div className="text-sm font-semibold">{t('Treasury')}</div>
-              <div className="text-[0.6rem] uppercase tracking-[0.24em] text-white/45">{t('Knowledge Center')}</div>
+              <div className="text-[0.6rem] uppercase tracking-[0.24em] panel-faint">{t('Knowledge Center')}</div>
             </div>
           </Link>
         </div>
 
         <div className="relative z-10 max-w-xl">
-          <div className="eyebrow text-white/45">{t('Delivery-based learning')}</div>
+          <div className="eyebrow panel-faint">{t('Delivery-based learning')}</div>
           <h1 className="mt-4 text-5xl font-semibold leading-[1.05] tracking-tight xl:text-6xl">
             {t('Knowledge that')}
             <br />
-            <span className="display-accent text-[#f0d8a4]">{t('compounds.')}</span>
+            <span className="display-accent text-[color:var(--tkc-panel-accent)]">{t('compounds.')}</span>
           </h1>
-          <p className="mt-6 max-w-md text-[0.95rem] leading-relaxed text-white/60">
+          <p className="mt-6 max-w-md text-[0.95rem] leading-relaxed panel-muted">
             {t(
               'Learn from our own experts, practise every concept immediately, and prove it with versioned internal certifications.',
             )}
@@ -78,29 +80,29 @@ export function LoginPage() {
               ['Badges with real governance', 'Versioned certifications that expire and renew.'],
             ].map(([title, description]) => (
               <div key={title} className="flex gap-3.5">
-                <div className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/10">
-                  <Sparkles className="size-3 text-[#f0d8a4]" strokeWidth={2} />
+                <div className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full panel-chip">
+                  <Sparkles className="size-3 text-[color:var(--tkc-panel-accent)]" strokeWidth={2} />
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-white/90">{t(title)}</div>
-                  <div className="mt-0.5 text-[0.8rem] text-white/45">{t(description)}</div>
+                  <div className="text-sm font-semibold panel-ink">{t(title)}</div>
+                  <div className="mt-0.5 text-[0.8rem] panel-faint">{t(description)}</div>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center gap-8 border-t border-white/10 pt-6 text-white/50">
+        <div className="relative z-10 flex items-center gap-8 border-t panel-line pt-6 panel-faint">
           <div>
-            <div className="text-2xl font-semibold text-white">3</div>
+            <div className="text-2xl font-semibold panel-ink">3</div>
             <div className="text-[0.65rem] uppercase tracking-[0.16em]">{t('Learning tracks')}</div>
           </div>
           <div>
-            <div className="text-2xl font-semibold text-white">6</div>
+            <div className="text-2xl font-semibold panel-ink">6</div>
             <div className="text-[0.65rem] uppercase tracking-[0.16em]">{t('Active certifications')}</div>
           </div>
           <div>
-            <div className="text-2xl font-semibold text-white">40+</div>
+            <div className="text-2xl font-semibold panel-ink">40+</div>
             <div className="text-[0.65rem] uppercase tracking-[0.16em]">{t('Knowledge checks')}</div>
           </div>
         </div>
@@ -109,7 +111,7 @@ export function LoginPage() {
       <section className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="grid size-10 place-items-center rounded-xl bg-ink text-xs font-extrabold text-white">
+            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-brand to-[#00b598] text-xs font-extrabold text-white">
               TK
             </div>
             <div className="text-sm font-semibold">{t('Treasury Knowledge Center')}</div>
@@ -181,7 +183,7 @@ export function LoginPage() {
               {t('Demo accounts')}
               <span className="h-px flex-1 bg-line" />
             </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <div className="mt-4 grid gap-2 sm:grid-cols-3">
               {demoAccounts.map((account) => (
                 <button
                   key={account.label}
@@ -191,7 +193,7 @@ export function LoginPage() {
                     setPassword(account.password)
                     setError(null)
                   }}
-                  className="rounded-xl border border-line bg-surface px-3.5 py-3 text-left transition hover:border-line-strong hover:bg-white"
+                  className="rounded-xl border border-line bg-surface px-3.5 py-3 text-left transition hover:border-line-strong hover:bg-surface-raised"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-muted">

@@ -3,12 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1624" />
+    <meta name="theme-color" content="#f4f2ec" />
     <meta
       name="description"
       content="Treasury Knowledge Center — delivery-based learning and internal certification for business, technology and process standards."
     />
     <title>Treasury Knowledge Center</title>
+    <script>
+      // Apply the saved theme before the first paint to avoid a light/dark flash.
+      (function () {
+        try {
+          var theme = window.localStorage.getItem('tkc.theme') === 'dark' ? 'dark' : 'light'
+          document.documentElement.dataset.theme = theme
+          document.documentElement.style.colorScheme = theme
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light'
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

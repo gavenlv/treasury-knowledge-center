@@ -90,7 +90,7 @@ export function CertificationsPage() {
             className={cn(
               'rounded-full border px-3.5 py-1.5 text-[0.75rem] font-semibold transition',
               filter === item.key
-                ? 'border-ink bg-ink text-white'
+                ? 'border-brand/40 bg-brand-soft text-brand-deep'
                 : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
             )}
           >
@@ -189,7 +189,7 @@ export function CertificationsPage() {
 
                 {!cert.userState.eligible && cert.userState.ineligibleReason && !cert.userState.passed && (
                   <p className="mt-3 border-t border-line pt-3 text-[0.7rem] leading-relaxed text-muted">
-                    {cert.userState.ineligibleReason}
+                    {t(cert.userState.ineligibleReason)}
                   </p>
                 )}
               </Link>

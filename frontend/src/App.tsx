@@ -1,5 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
-import { AdminRoute, AuthOnly, ProtectedRoute } from './auth/guards'
+import { AdminRoute, AuthOnly, ProtectedRoute, StudioRoute } from './auth/guards'
 import { AdminPage } from './pages/AdminPage'
 import { BadgesPage } from './pages/BadgesPage'
 import { CertificationPage } from './pages/CertificationPage'
@@ -12,6 +12,7 @@ import { LoginPage } from './pages/LoginPage'
 import { ModulePage } from './pages/ModulePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ResultPage } from './pages/ResultPage'
+import { StudioPage } from './pages/StudioPage'
 import { TrackPage } from './pages/TrackPage'
 
 export default function App() {
@@ -28,6 +29,9 @@ export default function App() {
         <Route path="/certifications" element={<CertificationsPage />} />
         <Route path="/certifications/:certificationId" element={<CertificationPage />} />
         <Route path="/badges" element={<BadgesPage />} />
+        <Route element={<StudioRoute />}>
+          <Route path="/studio" element={<StudioPage />} />
+        </Route>
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<AdminPage />} />
         </Route>

@@ -2,6 +2,7 @@ package com.treasury.knowledge.learning;
 
 import com.treasury.knowledge.catalog.CatalogDtos;
 import com.treasury.knowledge.catalog.CatalogService;
+import com.treasury.knowledge.catalog.ContentStatus;
 import com.treasury.knowledge.catalog.LearningModule;
 import com.treasury.knowledge.catalog.Lesson;
 import com.treasury.knowledge.catalog.LessonRepository;
@@ -84,7 +85,13 @@ public class LearningService {
                 .orElseThrow(() -> ApiException.notFound("Module not found."));
         Track track = tracks.findById(module.getTrackId())
                 .orElseThrow(() -> ApiException.notFound("Track not found."));
-        List<Lesson> moduleLessons = lessons.findByModuleIdOrderBySortOrderAsc(module.getId());
+        if (lesson.getStatus() != ContentStatus.ACTIVE || module.getStatus() != ContentStatus.ACTIVE
+                || track.getStatus() != ContentStatus.ACTIVE) {
+            throw ApiException.notFound("Lesson not found.");
+        }
+        List<Lesson> moduleLessons = lessons.findByModuleIdOrderBySortOrderAsc(module.getId()).stream()
+                .filter(item -> item.getStatus() == ContentStatus.ACTIVE)
+                .toList();
         int index = 0;
         UUID previous = null;
         UUID next = null;
@@ -131,9 +138,7 @@ public class LearningService {
     @Transactional
     public LearningDtos.PracticeCheckResponse checkPractice(UUID lessonId, UUID userId,
                                                             LearningDtos.PracticeCheckRequest request) {
-        if (!lessons.existsById(lessonId)) {
-            throw ApiException.notFound("Lesson not found.");
-        }
+        requirePublishedLesson(lessonId);
         List<Question> lessonQuestions = questions.findByLessonIdOrderBySortOrderAsc(lessonId);
         if (lessonQuestions.isEmpty()) {
             throw ApiException.badRequest("This lesson does not have a knowledge check yet.");
@@ -168,8 +173,7 @@ public class LearningService {
 
     @Transactional
     public LearningDtos.ProgressCheckResponse completeLesson(UUID lessonId, UUID userId) {
-        Lesson lesson = lessons.findById(lessonId)
-                .orElseThrow(() -> ApiException.notFound("Lesson not found."));
+        Lesson lesson = requirePublishedLesson(lessonId);
         long practiceCount = questions.findByLessonIdOrderBySortOrderAsc(lessonId).size();
         LessonProgress progress = progressRepository.findByUserIdAndLessonId(userId, lessonId).orElse(null);
         if (practiceCount > 0) {
@@ -195,17 +199,34 @@ public class LearningService {
     public LearningDtos.Overview overview(UUID userId) {
         User user = users.findById(userId)
                 .orElseThrow(() -> ApiException.notFound("User not found."));
-        List<Track> allTracks = tracks.findAllByOrderBySortOrderAsc();
-        List<LearningModule> allModules = modules.findAllByOrderBySortOrderAsc();
-        List<Lesson> allLessons = lessons.findAllByOrderByModuleIdAscSortOrderAsc();
+        List<Track> allTracks = tracks.findAllByOrderBySortOrderAsc().stream()
+                .filter(track -> track.getStatus() == ContentStatus.ACTIVE)
+                .toList();
+        Map<UUID, Track> activeTracks = allTracks.stream()
+                .collect(Collectors.toMap(Track::getId, item -> item));
+        List<LearningModule> allModules = modules.findAllByOrderBySortOrderAsc().stream()
+                .filter(module -> module.getStatus() == ContentStatus.ACTIVE
+                        && activeTracks.containsKey(module.getTrackId()))
+                .toList();
+        Map<UUID, LearningModule> activeModules = allModules.stream()
+                .collect(Collectors.toMap(LearningModule::getId, item -> item));
+        List<Lesson> allLessons = lessons.findAllByOrderByModuleIdAscSortOrderAsc().stream()
+                .filter(lesson -> lesson.getStatus() == ContentStatus.ACTIVE
+                        && activeModules.containsKey(lesson.getModuleId()))
+                .toList();
         Map<UUID, LessonProgress> progressByLesson = progressRepository.findByUserId(userId).stream()
                 .collect(Collectors.toMap(LessonProgress::getLessonId, item -> item, (a, b) -> a));
         Map<UUID, LearningModule> modulesById = allModules.stream()
                 .collect(Collectors.toMap(LearningModule::getId, item -> item));
         Map<UUID, Track> tracksById = allTracks.stream()
                 .collect(Collectors.toMap(Track::getId, item -> item));
+        java.util.Set<UUID> publishedLessonIds = allLessons.stream()
+                .map(Lesson::getId)
+                .collect(Collectors.toSet());
 
-        int completed = (int) progressByLesson.values().stream()
+        int completed = (int) progressByLesson.entrySet().stream()
+                .filter(entry -> publishedLessonIds.contains(entry.getKey()))
+                .map(Map.Entry::getValue)
                 .filter(item -> item.getStatus() == ProgressStatus.COMPLETED)
                 .count();
 
@@ -283,6 +304,20 @@ public class LearningService {
                 activeBadges, modulesStarted, available);
         return new LearningDtos.Overview(com.treasury.knowledge.auth.UserDto.from(user), stats,
                 continueLearning, badgeDtos, expiringSoon, certificationCards);
+    }
+
+    private Lesson requirePublishedLesson(UUID lessonId) {
+        Lesson lesson = lessons.findById(lessonId)
+                .orElseThrow(() -> ApiException.notFound("Lesson not found."));
+        LearningModule module = modules.findById(lesson.getModuleId())
+                .orElseThrow(() -> ApiException.notFound("Lesson not found."));
+        Track track = tracks.findById(module.getTrackId())
+                .orElseThrow(() -> ApiException.notFound("Lesson not found."));
+        if (lesson.getStatus() != ContentStatus.ACTIVE || module.getStatus() != ContentStatus.ACTIVE
+                || track.getStatus() != ContentStatus.ACTIVE) {
+            throw ApiException.notFound("Lesson not found.");
+        }
+        return lesson;
     }
 
     private static int trackOrder(Map<UUID, Track> tracksById, Map<UUID, LearningModule> modulesById, Lesson lesson) {

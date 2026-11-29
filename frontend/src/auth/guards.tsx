@@ -40,3 +40,9 @@ export function AdminRoute() {
   if (user?.role !== 'ADMIN') return <Navigate to="/" replace />
   return <Outlet />
 }
+
+export function StudioRoute() {
+  const { user } = useAuth()
+  if (user?.role !== 'PUBLISHER' && user?.role !== 'ADMIN') return <Navigate to="/" replace />
+  return <Outlet />
+}

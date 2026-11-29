@@ -7,13 +7,14 @@ import { learn } from './locales/learn'
 import { lesson } from './locales/lesson'
 import { org } from './locales/org'
 import { shell } from './locales/shell'
+import { studio } from './locales/studio'
 
 export type Lang = 'en' | 'zh'
 
 const STORAGE_KEY = 'tkc.lang'
 const dictionaries: Record<Lang, Record<string, string>> = {
   en: {},
-  zh: { ...shell, ...learn, ...exams, ...examsCerts, ...examsRun, ...org, ...lesson },
+  zh: { ...shell, ...learn, ...exams, ...examsCerts, ...examsRun, ...org, ...lesson, ...studio },
 }
 
 interface I18nValue {
@@ -43,9 +44,15 @@ function interpolate(value: string, params?: Record<string, string | number>): s
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readInitialLang)
+  // Sync the document language before children render so locale-aware formatting (dates, numbers)
+  // uses the new language in the same render pass.
+  const documentLang = lang === 'zh' ? 'zh-CN' : 'en'
+  if (typeof document !== 'undefined' && document.documentElement.lang !== documentLang) {
+    document.documentElement.lang = documentLang
+  }
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
+    document.title = lang === 'zh' ? '资金知识中心' : 'Treasury Knowledge Center'
   }, [lang])
 
   const setLang = useCallback((next: Lang) => {

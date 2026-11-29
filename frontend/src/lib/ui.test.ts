@@ -21,9 +21,14 @@ describe('initials', () => {
 })
 
 describe('accentOf', () => {
+  it('maps known accents to theme variables so light and dark themes can override them', () => {
+    expect(accentOf('gold').main).toBe('var(--accent-gold-main)')
+    expect(accentOf('mint').soft).toBe('var(--accent-mint-soft)')
+  })
+
   it('falls back to azure for unknown accents', () => {
-    expect(accentOf('gold').main).toBe('#a97a22')
-    expect(accentOf('unknown').main).toBe('#1f5fd6')
+    expect(accentOf('unknown').main).toBe('var(--accent-azure-main)')
+    expect(accentOf(undefined).main).toBe('var(--accent-azure-main)')
   })
 })
 

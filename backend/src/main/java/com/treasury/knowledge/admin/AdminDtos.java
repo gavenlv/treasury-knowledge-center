@@ -29,14 +29,15 @@ public final class AdminDtos {
     }
 
     public record CertificationRow(UUID id, String code, String title, String version, int issued, int attempts,
-                                   int passRate, boolean active) {
+                                   int passRate, boolean active, String titleZh) {
     }
 
     public record ExpiringRow(String userName, String department, String team, String certificationTitle,
-                              String version, Instant expiresAt, long daysLeft) {
+                              String version, Instant expiresAt, long daysLeft, String certificationTitleZh) {
     }
 
     public record AttemptRow(UUID id, String userName, String department, String team, String certificationTitle,
-                             String version, int score, boolean passed, Instant submittedAt) {
+                             String version, int score, boolean passed, Instant submittedAt,
+                             String certificationTitleZh) {
     }
 }

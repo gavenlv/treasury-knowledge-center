@@ -1,4 +1,4 @@
-export type Role = 'LEARNER' | 'ADMIN'
+export type Role = 'LEARNER' | 'PUBLISHER' | 'ADMIN'
 
 export interface User {
   id: string
@@ -409,6 +409,7 @@ export interface AdminCertificationRow {
   attempts: number
   passRate: number
   active: boolean
+  titleZh?: string | null
 }
 
 export interface AdminExpiringRow {
@@ -419,6 +420,7 @@ export interface AdminExpiringRow {
   version: string
   expiresAt: string
   daysLeft: number
+  certificationTitleZh?: string | null
 }
 
 export interface AdminAttemptRow {
@@ -431,6 +433,7 @@ export interface AdminAttemptRow {
   score: number
   passed: boolean
   submittedAt: string
+  certificationTitleZh?: string | null
 }
 
 export interface AdminStats {
@@ -441,4 +444,178 @@ export interface AdminStats {
   recentAttempts: AdminAttemptRow[]
   departments: string[]
   departmentFilter: string
+}
+
+export type StudioStatus = 'ACTIVE' | 'DRAFT' | 'RETIRED'
+
+export interface StudioLesson {
+  id: string
+  title: string
+  titleZh?: string | null
+  subtitle?: string | null
+  subtitleZh?: string | null
+  contentMd: string
+  contentMdZh?: string | null
+  level: string
+  estimatedMinutes: number
+  sortOrder: number
+  status: StudioStatus
+  keyTakeaways?: string[] | null
+  keyTakeawaysZh?: string[] | null
+  videoTitle?: string | null
+  videoUrl?: string | null
+  videoSpeaker?: string | null
+  videoSummary?: string | null
+  videoTitleZh?: string | null
+  videoSummaryZh?: string | null
+}
+
+export interface StudioModule {
+  id: string
+  code: string
+  title: string
+  titleZh?: string | null
+  summary?: string | null
+  summaryZh?: string | null
+  description?: string | null
+  descriptionZh?: string | null
+  level: string
+  estimatedMinutes: number
+  sortOrder: number
+  status: StudioStatus
+  outcomes?: string[] | null
+  outcomesZh?: string[] | null
+  lessons: StudioLesson[]
+}
+
+export interface StudioTrack {
+  id: string
+  code: string
+  name: string
+  nameZh?: string | null
+  tagline?: string | null
+  taglineZh?: string | null
+  description?: string | null
+  descriptionZh?: string | null
+  accent?: string | null
+  icon?: string | null
+  sortOrder: number
+  status: StudioStatus
+  modules: StudioModule[]
+}
+
+export interface StudioCertification {
+  id: string
+  code: string
+  version: string
+  title: string
+  titleZh?: string | null
+  description?: string | null
+  descriptionZh?: string | null
+  moduleId?: string | null
+  moduleTitle?: string | null
+  passScore: number
+  questionCount: number
+  durationMinutes: number
+  validMonths: number
+  level?: string | null
+  lifecycleStatus: StudioStatus
+  sortOrder: number
+  questionBankSize: number
+}
+
+export interface StudioContent {
+  tracks: StudioTrack[]
+  certifications: StudioCertification[]
+}
+
+export interface StudioQuestion {
+  id: string
+  prompt: string
+  promptZh?: string | null
+  options: AnswerOption[]
+  optionsZh?: AnswerOption[] | null
+  correctOptions: string[]
+  explanation?: string | null
+  explanationZh?: string | null
+  difficulty: string
+  sortOrder: number
+  sourceLessonId?: string | null
+}
+
+export interface StudioTrackInput {
+  code?: string
+  name?: string
+  nameZh?: string | null
+  tagline?: string | null
+  taglineZh?: string | null
+  description?: string | null
+  descriptionZh?: string | null
+  accent?: string | null
+  icon?: string | null
+  sortOrder?: number
+}
+
+export interface StudioModuleInput {
+  code?: string
+  title?: string
+  titleZh?: string | null
+  summary?: string | null
+  summaryZh?: string | null
+  description?: string | null
+  descriptionZh?: string | null
+  level?: string
+  estimatedMinutes?: number
+  sortOrder?: number
+  outcomes?: string[]
+  outcomesZh?: string[]
+}
+
+export interface StudioLessonInput {
+  title?: string
+  titleZh?: string | null
+  subtitle?: string | null
+  subtitleZh?: string | null
+  contentMd?: string
+  contentMdZh?: string | null
+  level?: string
+  estimatedMinutes?: number
+  sortOrder?: number
+  keyTakeaways?: string[]
+  keyTakeawaysZh?: string[]
+  videoTitle?: string | null
+  videoUrl?: string | null
+  videoSpeaker?: string | null
+  videoSummary?: string | null
+  videoTitleZh?: string | null
+  videoSummaryZh?: string | null
+}
+
+export interface StudioCertificationInput {
+  code?: string
+  version?: string
+  title?: string
+  titleZh?: string | null
+  description?: string | null
+  descriptionZh?: string | null
+  moduleId?: string
+  passScore?: number
+  questionCount?: number
+  durationMinutes?: number
+  validMonths?: number
+  level?: string | null
+  sortOrder?: number
+}
+
+export interface StudioQuestionInput {
+  prompt?: string
+  promptZh?: string | null
+  explanation?: string | null
+  explanationZh?: string | null
+  options?: AnswerOption[]
+  optionsZh?: AnswerOption[]
+  correctOptions?: string[]
+  difficulty?: string
+  sortOrder?: number
+  sourceLessonId?: string | null
 }

@@ -96,7 +96,7 @@ export function BadgesPage() {
                 className={cn(
                   'rounded-full border px-3.5 py-1.5 text-[0.75rem] font-semibold transition',
                   filter === item.key
-                    ? 'border-ink bg-ink text-white'
+                    ? 'border-brand/40 bg-brand-soft text-brand-deep'
                     : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
                 )}
               >

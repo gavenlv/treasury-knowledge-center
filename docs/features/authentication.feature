@@ -6,6 +6,7 @@ Feature: 员工登录与访问控制
 
   Background:
     Given 组织中存在一名已注册的学习者
+    And 组织中存在一名发布者
     And 组织中存在一名管理员
 
   Scenario: 员工用正确凭证登录
@@ -33,3 +34,23 @@ Feature: 员工登录与访问控制
     Given 一名已登录的管理员
     When 请求组织洞察
     Then 请求成功并返回按部门与小组汇总的统计
+
+  Scenario: 发布者可以进入发布工作台
+    Given 一名已登录的发布者
+    When 请求发布工作台内容
+    Then 请求成功并返回所有状态的学习内容与认证题库
+
+  Scenario: 学习者不能进入发布工作台
+    Given 一名已登录的学习者
+    When 请求发布工作台内容
+    Then 请求因权限不足被拒绝
+
+  Scenario: 发布者不能进入组织洞察
+    Given 一名已登录的发布者
+    When 请求组织洞察
+    Then 请求因权限不足被拒绝
+
+  Scenario: 管理员同时具备发布与洞察权限
+    Given 一名已登录的管理员
+    When 请求发布工作台与组织洞察
+    Then 两个请求都成功

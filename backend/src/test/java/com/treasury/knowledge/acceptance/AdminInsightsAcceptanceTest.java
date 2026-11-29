@@ -96,7 +96,19 @@ class AdminInsightsAcceptanceTest extends AcceptanceTestSupport {
         assertThat(expiring.size()).isEqualTo(1);
         assertThat(expiring.get(0).path("userName").asText()).isEqualTo("Learner");
         assertThat(expiring.get(0).path("certificationTitle").asText()).isEqualTo("IRRBB Test Certification");
+        assertThat(expiring.get(0).path("certificationTitleZh").asText()).isEqualTo("IRRBB 测试认证");
         assertThat(expiring.get(0).path("daysLeft").asLong()).isBetween(29L, 30L);
+    }
+
+    @Test
+    @DisplayName("Scenario: 管理员切换到中文时认证名称也随之切换")
+    void exposesChineseCertificationTitles() throws Exception {
+        submitPassedExam(tokenFor(fixture.learner().getEmail()));
+
+        JsonNode stats = stats(null);
+
+        assertThat(stats.path("recentAttempts").get(0).path("certificationTitleZh").asText())
+                .isEqualTo("IRRBB 测试认证");
     }
 
     private JsonNode stats(String department) throws Exception {

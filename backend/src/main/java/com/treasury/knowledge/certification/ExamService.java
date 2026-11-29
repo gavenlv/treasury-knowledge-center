@@ -106,6 +106,9 @@ public class ExamService {
     public ExamDtos.CertificationDetail getCertification(UUID certificationId, UUID userId) {
         Certification certification = certifications.findById(certificationId)
                 .orElseThrow(() -> ApiException.notFound("Certification not found."));
+        if (certification.getLifecycleStatus() != ContentStatus.ACTIVE) {
+            throw ApiException.notFound("Certification not found.");
+        }
         Map<UUID, LearningModule> moduleMap = modules.findAll().stream()
                 .collect(Collectors.toMap(LearningModule::getId, module -> module));
         Map<UUID, Track> trackMap = tracks.findAll().stream()
