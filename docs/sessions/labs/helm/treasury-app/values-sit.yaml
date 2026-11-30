@@ -1,0 +1,12 @@
+global:
+  env: sit
+replicaCount: 2
+image:
+  tag: sit-20261129
+config:
+  clickhouse:
+    host: clickhouse.sit.data.svc.cluster.local
+    database: dw_treasury_sit
+ingress:
+  enabled: true
+  host: treasury.sit.internal.example.com

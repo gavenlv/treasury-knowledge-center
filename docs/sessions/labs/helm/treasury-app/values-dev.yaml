@@ -1,0 +1,16 @@
+global:
+  env: dev
+replicaCount: 1
+image:
+  tag: latest            # 仅 dev 允许浮动 tag
+config:
+  logLevel: debug
+  clickhouse:
+    host: clickhouse.dev.data.svc.cluster.local
+    database: dw_treasury_dev
+ingress:
+  enabled: true
+  host: treasury.dev.internal.example.com
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits:   { cpu: 500m, memory: 512Mi }

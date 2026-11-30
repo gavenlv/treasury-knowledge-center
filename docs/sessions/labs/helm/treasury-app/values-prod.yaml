@@ -1,0 +1,25 @@
+global:
+  env: prod
+replicaCount: 4
+image:
+  digest: sha256:9f2c0d7e4a1b6c8d2e5f7a9b0c1d3e5f7a9b1c3d5e7f9a0b2c4d6e8f0a1b3c5d   # 必须锁 digest
+config:
+  clickhouse:
+    host: clickhouse.prod.data.svc.cluster.local
+    database: dw_treasury
+resources:
+  requests: { cpu: 500m, memory: 1Gi }
+  limits:   { cpu: 2,    memory: 2Gi }
+autoscaling:
+  enabled: true
+  maxReplicas: 12
+externalSecret:
+  enabled: true
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 3
+topologySpread:
+  enabled: true
+ingress:
+  enabled: true
+  host: treasury.internal.example.com

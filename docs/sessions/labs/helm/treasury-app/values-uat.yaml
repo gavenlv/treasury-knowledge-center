@@ -1,0 +1,15 @@
+global:
+  env: uat
+replicaCount: 3
+image:
+  tag: uat-20261129
+config:
+  clickhouse:
+    host: clickhouse.uat.data.svc.cluster.local
+    database: dw_treasury_uat
+ingress:
+  enabled: true
+  host: treasury.uat.internal.example.com
+resources:
+  requests: { cpu: 300m, memory: 768Mi }
+  limits:   { cpu: 1,    memory: 1536Mi }

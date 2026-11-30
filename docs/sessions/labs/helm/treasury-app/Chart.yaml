@@ -1,0 +1,6 @@
+apiVersion: v2
+name: treasury-app
+description: Lab chart - 无状态应用在 dev / sit / uat / prod 的差异化交付
+type: application
+version: 1.0.0
+appVersion: "2026.11.29"
