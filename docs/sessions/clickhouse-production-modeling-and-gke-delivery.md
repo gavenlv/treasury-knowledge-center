@@ -119,6 +119,7 @@ clickhouse-client --host 127.0.0.1 --port 9000 \
 
 > **课程主线**：ClickHouse 建模与实战（M2–M6 + Lab 2–8），每个概念都配一个可执行实验。
 > M1 Helm/GKE 是独立的交付模块，可按需单独开课，不占用 ClickHouse Lab 时间。
+> 学员用纯实验手册（Labs 2–8，不含 setup 与 Helm）：[clickhouse-labs.md](file:///d:/workspace/github/treasury-knowledge-center/docs/sessions/clickhouse-labs.md)
 
 ### 0.6 Lab 初始化脚本（完整内联）
 
@@ -1926,7 +1927,7 @@ ORDER BY channel_code;
 
 ### 通用规范（所有 Lab 共同要求）
 
-- [ ] 所有 DDL 带 `ON CLUSTER '{cluster}'`
+- [ ] 所有 DDL 带 `ON CLUSTER '{cluster}'`（Lab 2 的漂移演示除外）
 - [ ] Keeper 路径带 `{shard}`，副本名唯一
 - [ ] 金额用整数分或 `Decimal`，不用 `Float`
 - [ ] 低基数字段用 `LowCardinality`
